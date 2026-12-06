@@ -45,7 +45,31 @@
     </script>
 </head>
 <body>
+    <div id="lamellar-shutter" aria-hidden="true">
+        <div id="blade-1" class="xt4-blade"></div>
+        <div id="blade-2" class="xt4-blade"></div>
+        <div id="blade-3" class="xt4-blade"></div>
+
+        <svg id="xt4-mechanism-svg" aria-hidden="true">
+            <g id="xt4-linkage-group">
+                <g id="pin-group-1">
+                    <circle class="pin-outer" cx="0" cy="0" r="5.5" fill="#141414" stroke="#7A7A7A" stroke-width="1.8" />
+                    <circle class="pin-inner" cx="0" cy="0" r="2" fill="#9E9E9E" />
+                </g>
+                <g id="pin-group-2">
+                    <circle class="pin-outer" cx="0" cy="0" r="5.5" fill="#1C1C1C" stroke="#888888" stroke-width="1.8" />
+                    <circle class="pin-inner" cx="0" cy="0" r="2" fill="#B0B0B0" />
+                </g>
+                <g id="pin-group-3">
+                    <circle class="pin-outer" cx="0" cy="0" r="8" fill="#1E1E1E" stroke="#A8A8A8" stroke-width="2.2" />
+                    <circle class="pin-inner" cx="0" cy="0" r="3.2" fill="#DCDCDC" />
+                </g>
+            </g>
+        </svg>
+    </div>
+
     <canvas id="webkit-pixel-surface" aria-hidden="true"></canvas>
+    <div id="shutter-pixel-grid-overlay" aria-hidden="true"></div>
 
     <div id="session-app" class="session-shell">
         <nav class="top-nav" aria-label="Навигация">
@@ -89,8 +113,12 @@
                 </div>
                 <div class="session-actions">
                     <a id="zip-download-btn" class="btn btn-primary hidden" href="#" target="_blank" rel="noopener noreferrer">
-                        <span class="btn-label">скачать всё архивом (zip)</span>
+                        <span class="btn-label">скачать оригиналы (zip)</span>
                         <span id="zip-size" class="btn-meta"></span>
+                    </a>
+                    <a id="zip-web-download-btn" class="btn btn-secondary hidden" href="#" target="_blank" rel="noopener noreferrer">
+                        <span class="btn-label">скачать для соцсетей (zip)</span>
+                        <span id="zip-web-size" class="btn-meta"></span>
                     </a>
                     <a id="drive-open-btn" class="btn btn-secondary hidden" href="#" target="_blank" rel="noopener noreferrer">
                         открыть в google диске →

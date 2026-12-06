@@ -64,6 +64,40 @@
             --me-x: -38%;
             --me-y: 8%;
             --me-scale: 1.13;
+            --tg-right: 22px;
+            --tg-bottom: max(22px, calc(16px + env(safe-area-inset-bottom, 0px)));
+        }
+
+        @media (min-width: 640px) {
+            :root {
+                --tg-right: 30px;
+                --tg-bottom: 30px;
+            }
+        }
+
+        html.shutter-entry-hold,
+        html.shutter-entry-hold body {
+            background-color: #121212 !important;
+        }
+
+        html.shutter-entry-hold #lamellar-shutter .xt4-blade {
+            visibility: visible !important;
+        }
+
+        html.shutter-entry-hold #blade-1 {
+            transform: translate3d(0, 0, 0);
+        }
+
+        html.shutter-entry-hold #blade-2 {
+            transform: translate3d(0, 32vh, 0);
+        }
+
+        html.shutter-entry-hold #blade-3 {
+            transform: translate3d(0, 64vh, 0);
+        }
+
+        html.shutter-entry-hold #xt4-mechanism-svg {
+            opacity: 1;
         }
 
         * {
@@ -539,38 +573,67 @@
             -webkit-touch-callout: none !important;
         }
 
-        #tg-floating-btn {
-            padding: 10px 18px;
-            border-radius: 9999px;
-            bottom: max(1rem, env(safe-area-inset-bottom, 0px));
-        }
-
-        #tg-floating-btn::before {
-            content: '';
-            position: absolute;
-            inset: -8px -14px;
-            border-radius: 9999px;
-            background: radial-gradient(ellipse at center, rgba(255, 255, 255, 0.88) 0%, rgba(255, 255, 255, 0.55) 55%, rgba(255, 255, 255, 0) 100%);
-            backdrop-filter: blur(8px);
-            -webkit-backdrop-filter: blur(8px);
-            -webkit-mask-image: radial-gradient(ellipse at center, rgba(0, 0, 0, 1) 25%, rgba(0, 0, 0, 0.65) 62%, rgba(0, 0, 0, 0) 100%);
-            mask-image: radial-gradient(ellipse at center, rgba(0, 0, 0, 1) 25%, rgba(0, 0, 0, 0.65) 62%, rgba(0, 0, 0, 0) 100%);
-            z-index: -1;
+        #tg-halo-canvas {
+            position: fixed;
+            right: calc(var(--tg-right) - 36px);
+            bottom: calc(var(--tg-bottom) - 36px);
+            width: 112px;
+            height: 112px;
+            z-index: 39;
             pointer-events: none;
+            image-rendering: -moz-crisp-edges;
+            image-rendering: crisp-edges;
+            image-rendering: pixelated;
+            will-change: transform;
+            transform: translate3d(0, 0, 0);
         }
 
-        html.is-webkit #tg-floating-btn::before,
-        html.is-gecko #tg-floating-btn::before {
-            backdrop-filter: none;
-            -webkit-backdrop-filter: none;
-            -webkit-mask-image: none;
-            mask-image: none;
-            background: radial-gradient(ellipse at center, rgba(255, 255, 255, 0.95) 0%, rgba(255, 255, 255, 0.78) 50%, rgba(255, 255, 255, 0) 100%);
+        #tg-floating-btn {
+            position: fixed;
+            right: var(--tg-right);
+            bottom: var(--tg-bottom);
+            width: 40px;
+            height: 40px;
+            padding: 0;
+            border-radius: 9999px;
+            z-index: 40;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            will-change: transform;
+            transform: translate3d(0, 0, 0);
+        }
+
+        #tg-floating-btn svg {
+            width: 40px;
+            height: 40px;
+            transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+
+        #tg-floating-btn:hover svg {
+            transform: scale(1.07);
+        }
+
+        #tg-floating-btn:active svg {
+            transform: scale(0.95);
+        }
+
+        body.edit-mode-active {
+            --tg-bottom: 224px;
+        }
+
+        body.edit-mode-active #tg-floating-btn {
+            bottom: var(--tg-bottom) !important;
         }
 
         .steam-card {
             position: relative;
-            transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease;
+            transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease, border-color 0.18s ease;
+        }
+
+        .sortable-photo-item:hover,
+        .sortable-photo-item.tilt-active {
+            border-color: rgba(17, 17, 17, 0.36);
         }
 
         .steam-card:focus,
@@ -597,6 +660,18 @@
             box-shadow: 0 16px 28px rgba(0, 0, 0, 0.14);
         }
 
+        .steam-card.ambient-peek-active {
+            will-change: transform;
+            z-index: 22;
+            transition: none !important;
+        }
+
+        .steam-card.ambient-peek-active .card-grid-layer-sharp,
+        .steam-card.ambient-peek-active .card-grid-layer-blurred,
+        .steam-card.ambient-peek-active .steam-glare {
+            transition: none !important;
+        }
+
         html.is-webkit .steam-card.tilt-active,
         html.is-webkit .steam-card.touch-lens-active,
         html.is-gecko .steam-card.tilt-active,
@@ -621,6 +696,20 @@
         html.is-gecko .steam-glare,
         html.is-webkit .steam-glare {
             mix-blend-mode: normal;
+        }
+
+        .steam-border {
+            position: absolute;
+            inset: 0;
+            padding: 2px;
+            pointer-events: none;
+            z-index: 16;
+            opacity: 0;
+            transition: opacity 0.22s ease;
+            -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+            -webkit-mask-composite: xor;
+            mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+            mask-composite: exclude;
         }
 
         .card-grid-6x3 {
@@ -684,6 +773,19 @@
 
             if (isGecko) document.documentElement.classList.add('is-gecko');
             if (isWebKit) document.documentElement.classList.add('is-webkit');
+
+            try {
+                const rawTs = sessionStorage.getItem('ratnejal-shutter-entry');
+                if (rawTs) {
+                    sessionStorage.removeItem('ratnejal-shutter-entry');
+                    const age = Date.now() - Number(rawTs);
+                    const reduced = Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+                    if (!reduced && Number.isFinite(age) && age >= 0 && age < 8000) {
+                        window.__shutterEntryPending = true;
+                        document.documentElement.classList.add('shutter-entry-hold');
+                    }
+                }
+            } catch (_) {}
         })();
     </script>
 </head>
@@ -850,17 +952,17 @@
 
     </main>
 
+    <canvas id="tg-halo-canvas" width="112" height="112" aria-hidden="true"></canvas>
     <a id="tg-floating-btn"
        href="https://t.me/ratnejal"
        target="_blank"
        rel="noopener noreferrer"
        aria-label="Telegram @ratnejal"
-       class="fixed bottom-4 right-4 sm:bottom-5 sm:right-6 z-40 flex items-center gap-2.5 font-dot text-sm sm:text-base text-[#111] hover:opacity-70 transition-opacity select-none">
-        <svg viewBox="0 0 40 40" width="32" height="32" aria-hidden="true" class="pixel-crisp-svg shrink-0 block">
+       class="select-none">
+        <svg viewBox="0 0 40 40" width="40" height="40" aria-hidden="true" class="pixel-crisp-svg shrink-0 block">
             <path fill="#FFFFFF" d="M26,12h3v1h-3ZM24,13h5v1h-5ZM21,14h8v1h-8ZM19,15h10v1h-10ZM17,16h12v1h-12ZM14,17h8v1h-8ZM23,17h6v1h-6ZM12,18h8v1h-8ZM22,18h7v1h-7ZM10,19h9v1h-9ZM21,19h7v1h-7ZM8,20h9v1h-9ZM20,20h8v1h-8ZM8,21h8v1h-8ZM19,21h9v1h-9ZM11,22h3v1h-3ZM18,22h10v1h-10ZM17,23h11v1h-11ZM17,24h11v1h-11ZM18,25h9v1h-9ZM19,26h8v1h-8ZM21,27h6v1h-6ZM22,28h5v1h-5ZM24,29h2v1h-2Z" />
             <path fill="#111111" d="M15,0h10v1h-10ZM12,1h16v1h-16ZM10,2h20v1h-20ZM9,3h22v1h-22ZM7,4h26v1h-26ZM6,5h28v1h-28ZM5,6h30v1h-30ZM4,7h32v1h-32ZM4,8h32v1h-32ZM3,9h34v1h-34ZM2,10h36v1h-36ZM2,11h36v1h-36ZM1,12h25v1h-25ZM29,12h10v1h-10ZM1,13h23v1h-23ZM29,13h10v1h-10ZM1,14h20v1h-20ZM29,14h10v1h-10ZM0,15h19v1h-19ZM29,15h10v1h-10ZM0,16h17v1h-17ZM29,16h11v1h-11ZM0,17h14v1h-14ZM22,17h1v1h-1ZM29,17h11v1h-11ZM0,18h12v1h-12ZM20,18h2v1h-2ZM29,18h11v1h-11ZM0,19h10v1h-10ZM19,19h2v1h-2ZM28,19h12v1h-12ZM0,20h8v1h-8ZM17,20h3v1h-3ZM28,20h12v1h-12ZM0,21h8v1h-8ZM16,21h3v1h-3ZM28,21h12v1h-12ZM0,22h11v1h-11ZM14,22h4v1h-4ZM28,22h12v1h-12ZM0,23h17v1h-17ZM28,23h12v1h-12ZM0,24h17v1h-17ZM28,24h11v1h-11ZM1,25h17v1h-17ZM27,25h12v1h-12ZM1,26h18v1h-18ZM27,26h12v1h-12ZM1,27h20v1h-20ZM27,27h12v1h-12ZM2,28h20v1h-20ZM27,28h11v1h-11ZM2,29h22v1h-22ZM26,29h12v1h-12ZM3,30h34v1h-34ZM4,31h32v1h-32ZM4,32h32v1h-32ZM5,33h30v1h-30ZM6,34h28v1h-28ZM7,35h26v1h-26ZM9,36h22v1h-22ZM10,37h20v1h-20ZM12,38h16v1h-16ZM16,39h8v1h-8Z" />
         </svg>
-        <span>@ratnejal</span>
     </a>
 
     <script>
@@ -1099,18 +1201,13 @@
             const tgBtn = document.getElementById('tg-floating-btn');
             if (tgBtn) {
                 const tr = tgBtn.getBoundingClientRect();
-                const tcs = window.getComputedStyle(tgBtn);
-                ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
-                ctx.fillRect(tr.left, tr.top, tr.width, tr.height);
-                const iconR = 14;
+                const cx = tr.left + tr.width * 0.5;
+                const cy = tr.top + tr.height * 0.5;
+                const iconR = Math.min(tr.width, tr.height) * 0.5;
                 ctx.fillStyle = '#111111';
                 ctx.beginPath();
-                ctx.arc(tr.left + 18 + iconR, tr.top + tr.height * 0.5, iconR, 0, Math.PI * 2);
+                ctx.arc(cx, cy, iconR, 0, Math.PI * 2);
                 ctx.fill();
-                ctx.font = `${tcs.fontWeight} ${tcs.fontSize} ${tcs.fontFamily}`;
-                ctx.textBaseline = 'middle';
-                ctx.textAlign = 'right';
-                ctx.fillText('@ratnejal', tr.right - 14, tr.top + tr.height * 0.52);
             }
 
             ctx.restore();
@@ -2058,6 +2155,7 @@
 
         function applyCardTiltAndLens(card, clientX, clientY) {
             const glare = card.querySelector('.steam-glare');
+            const borderEl = card.querySelector('.steam-border');
             const rect = card._restRect || card.getBoundingClientRect();
             const x = clientX - rect.left;
             const y = clientY - rect.top;
@@ -2080,96 +2178,938 @@
                 card.style.setProperty('--lens-y', `${y.toFixed(1)}px`);
             }
 
+            const percentX = (x / Math.max(rect.width, 1)) * 100;
+            const percentY = (y / Math.max(rect.height, 1)) * 100;
+
             if (glare) {
-                const percentX = (x / rect.width) * 100;
-                const percentY = (y / rect.height) * 100;
                 glare.style.opacity = '1';
                 const glareAlpha = (IS_GECKO || IS_WEBKIT) ? 0.34 : 0.55;
                 glare.style.background = `radial-gradient(circle at ${percentX.toFixed(1)}% ${percentY.toFixed(1)}%, rgba(255,255,255,${glareAlpha}) 0%, rgba(255,255,255,0) 65%)`;
+            }
+
+            if (borderEl) {
+                const edgeRadius = Math.max(115, Math.round(Math.hypot(rect.width, rect.height) * 0.44));
+                borderEl.style.opacity = '1';
+                borderEl.style.background = `radial-gradient(circle ${edgeRadius}px at ${percentX.toFixed(1)}% ${percentY.toFixed(1)}%, rgba(17,17,17,0.95) 0%, rgba(17,17,17,0.58) 42%, rgba(17,17,17,0.12) 72%, rgba(17,17,17,0) 100%)`;
             }
         }
 
         function resetCardTilt(card) {
             if (!card) return;
             const glare = card.querySelector('.steam-glare');
+            const borderEl = card.querySelector('.steam-border');
             card.classList.remove('touch-lens-active', 'tilt-active');
             card.style.transform = '';
             card.style.boxShadow = '';
             if (glare) {
                 glare.style.opacity = '0';
             }
+            if (borderEl) {
+                borderEl.style.opacity = '0';
+            }
         }
 
         function initSteamCards() {
             let hoveredCard = null;
             let mouseMoveRaf = null;
+            let scrollSyncTimer = null;
             let pendingX = 0;
             let pendingY = 0;
+            let lastPointerX = 0;
+            let lastPointerY = 0;
+            let hasPointerPos = false;
             const isTouchOnly = window.matchMedia && window.matchMedia('(hover: none)').matches;
+
+            const canTilt = () => !isShutterAnimating && !isEditMode && !mobileLightboxOpen && !isMobileViewport() && !isTouchOnly && !prefersReducedMotion();
 
             const inside = (r, x, y, margin) =>
                 r && r.width > 0 && r.height > 0 &&
                 x >= r.left - margin && x <= r.right + margin &&
                 y >= r.top - margin && y <= r.bottom + margin;
 
-            window.addEventListener('mouseover', (e) => {
-                if (isShutterAnimating || isEditMode || mobileLightboxOpen || isMobileViewport() || isTouchOnly || prefersReducedMotion()) return;
-                const candidate = e.target.closest('.steam-card');
-                if (!candidate || candidate === hoveredCard) return;
-                const activePageEl = document.getElementById(`page-${currentPage}`);
-                if (!activePageEl || !activePageEl.contains(candidate)) return;
-
-                if (hoveredCard && hoveredCard !== candidate) {
-                    resetCardTilt(hoveredCard);
-                }
-                candidate._restRect = candidate.getBoundingClientRect();
-                hoveredCard = candidate;
-
-                if (candidate.classList.contains('sortable-photo-item')) {
-                    upgradeCardToStandardRes(candidate, null, true);
-                }
-            }, { passive: true });
-
-            window.addEventListener('mousemove', (e) => {
-                if (isShutterAnimating || isEditMode || mobileLightboxOpen || isMobileViewport() || isTouchOnly) {
-                    if (hoveredCard) {
-                        resetCardTilt(hoveredCard);
-                        hoveredCard = null;
-                    }
-                    return;
-                }
-                if (!hoveredCard) return;
-                pendingX = e.clientX;
-                pendingY = e.clientY;
-                if (mouseMoveRaf) return;
-
-                mouseMoveRaf = requestAnimationFrame(() => {
-                    mouseMoveRaf = null;
-                    if (!hoveredCard || !document.body.contains(hoveredCard)) {
-                        hoveredCard = null;
-                        return;
-                    }
-                    const r = hoveredCard._restRect;
-                    if (r && inside(r, pendingX, pendingY, 22)) {
-                        applyCardTiltAndLens(hoveredCard, pendingX, pendingY);
-                    } else {
-                        resetCardTilt(hoveredCard);
-                        hoveredCard = null;
-                    }
-                });
-            }, { passive: true });
-
-            const onViewportScrollOrResize = () => {
+            const clearTilt = () => {
                 if (hoveredCard) {
                     resetCardTilt(hoveredCard);
                     hoveredCard = null;
                 }
             };
 
-            window.addEventListener('resize', onViewportScrollOrResize, { passive: true });
-            window.addEventListener('scroll', onViewportScrollOrResize, { passive: true });
-            window.remeasureTiltRects = onViewportScrollOrResize;
+            const isValidCard = (candidate) => {
+                if (!candidate) return false;
+                const activePageEl = document.getElementById(`page-${currentPage}`);
+                return Boolean(activePageEl && activePageEl.contains(candidate));
+            };
+
+            const activateCandidate = (candidate, clientX, clientY) => {
+                if (!isValidCard(candidate)) return;
+                if (hoveredCard && hoveredCard !== candidate) {
+                    resetCardTilt(hoveredCard);
+                }
+                if (window.getComputedStyle(candidate).transform !== 'none') {
+                    candidate.style.transition = 'none';
+                    candidate.style.transform = 'none';
+                    candidate._restRect = candidate.getBoundingClientRect();
+                    candidate.style.transform = '';
+                    candidate.style.transition = '';
+                } else {
+                    candidate._restRect = candidate.getBoundingClientRect();
+                }
+                hoveredCard = candidate;
+                if (candidate.classList.contains('sortable-photo-item')) {
+                    upgradeCardToStandardRes(candidate, null, true);
+                }
+                applyCardTiltAndLens(candidate, clientX, clientY);
+            };
+
+            const findCardAtPoint = (x, y) => {
+                const el = document.elementFromPoint(x, y);
+                const candidate = (el && el.closest) ? el.closest('.steam-card') : null;
+                return isValidCard(candidate) ? candidate : null;
+            };
+
+            const syncTiltUnderPointer = () => {
+                if (!hasPointerPos || !canTilt()) {
+                    clearTilt();
+                    return;
+                }
+                const candidate = findCardAtPoint(lastPointerX, lastPointerY);
+                if (!candidate) {
+                    clearTilt();
+                    return;
+                }
+                activateCandidate(candidate, lastPointerX, lastPointerY);
+            };
+
+            window.addEventListener('mouseover', (e) => {
+                lastPointerX = e.clientX;
+                lastPointerY = e.clientY;
+                hasPointerPos = true;
+                if (!canTilt()) return;
+                const candidate = e.target && e.target.closest ? e.target.closest('.steam-card') : null;
+                if (!candidate || candidate === hoveredCard || !isValidCard(candidate)) return;
+                activateCandidate(candidate, e.clientX, e.clientY);
+            }, { passive: true });
+
+            window.addEventListener('mousemove', (e) => {
+                lastPointerX = e.clientX;
+                lastPointerY = e.clientY;
+                hasPointerPos = true;
+                if (!canTilt()) {
+                    clearTilt();
+                    return;
+                }
+                pendingX = e.clientX;
+                pendingY = e.clientY;
+                if (mouseMoveRaf) return;
+
+                mouseMoveRaf = requestAnimationFrame(() => {
+                    mouseMoveRaf = null;
+                    if (!canTilt()) {
+                        clearTilt();
+                        return;
+                    }
+                    if (hoveredCard && !document.body.contains(hoveredCard)) {
+                        hoveredCard = null;
+                    }
+                    if (!hoveredCard) {
+                        const candidate = findCardAtPoint(pendingX, pendingY);
+                        if (candidate) {
+                            activateCandidate(candidate, pendingX, pendingY);
+                        }
+                        return;
+                    }
+                    const r = hoveredCard._restRect;
+                    if (r && inside(r, pendingX, pendingY, 0)) {
+                        applyCardTiltAndLens(hoveredCard, pendingX, pendingY);
+                    } else if (r && inside(r, pendingX, pendingY, 22)) {
+                        const under = findCardAtPoint(pendingX, pendingY);
+                        if (under && under !== hoveredCard) {
+                            activateCandidate(under, pendingX, pendingY);
+                        } else {
+                            applyCardTiltAndLens(hoveredCard, pendingX, pendingY);
+                        }
+                    } else {
+                        clearTilt();
+                        const under = findCardAtPoint(pendingX, pendingY);
+                        if (under) {
+                            activateCandidate(under, pendingX, pendingY);
+                        }
+                    }
+                });
+            }, { passive: true });
+
+            window.addEventListener('wheel', (e) => {
+                lastPointerX = e.clientX;
+                lastPointerY = e.clientY;
+                hasPointerPos = true;
+            }, { passive: true });
+
+            window.addEventListener('scroll', () => {
+                clearTilt();
+                if (scrollSyncTimer) {
+                    clearTimeout(scrollSyncTimer);
+                }
+                scrollSyncTimer = setTimeout(() => {
+                    scrollSyncTimer = null;
+                    syncTiltUnderPointer();
+                }, 65);
+            }, { passive: true });
+
+            const onViewportReset = () => {
+                if (scrollSyncTimer) {
+                    clearTimeout(scrollSyncTimer);
+                    scrollSyncTimer = null;
+                }
+                clearTilt();
+            };
+
+            window.addEventListener('resize', onViewportReset, { passive: true });
+
+            document.documentElement.addEventListener('mouseleave', () => {
+                hasPointerPos = false;
+                onViewportReset();
+            }, { passive: true });
+
+            window.addEventListener('blur', () => {
+                hasPointerPos = false;
+                onViewportReset();
+            }, { passive: true });
+
+            window.remeasureTiltRects = onViewportReset;
             window.getCurrentHoveredCard = () => hoveredCard;
+        }
+
+        let markTgHaloDirty = null;
+
+        function initFloatingTelegram() {
+            const btn = document.getElementById('tg-floating-btn');
+            const canvas = document.getElementById('tg-halo-canvas');
+            if (!btn || !canvas) return;
+
+            const size = 112;
+            const dpr = Math.min(window.devicePixelRatio || 1, 2);
+            canvas.width = size * dpr;
+            canvas.height = size * dpr;
+            const haloCtx = canvas.getContext('2d');
+            if (!haloCtx) return;
+
+            const patchSize = 56;
+            const patchScale = patchSize / size;
+            const patchCanvas = document.createElement('canvas');
+            patchCanvas.width = patchSize;
+            patchCanvas.height = patchSize;
+            const patchCtx = patchCanvas.getContext('2d', { alpha: false, willReadFrequently: true });
+            if (!patchCtx) return;
+
+            const cx = size * 0.5;
+            const cy = size * 0.5;
+
+            const cellHash = (ix, iy) => {
+                let h = Math.imul(ix | 0, 374761393) + Math.imul(iy | 0, 668265263);
+                h = Math.imul(h ^ (h >>> 13), 1274126177);
+                return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+            };
+
+            const lobeAt = (angle, phase) => {
+                return 1.0
+                    + 0.16 * Math.sin(3 * angle + 0.7 + phase * 0.45)
+                    + 0.12 * Math.cos(5 * angle - 1.1 - phase * 0.32)
+                    + 0.08 * Math.sin(7 * angle + 2.2 + phase * 0.58)
+                    + 0.05 * Math.cos(2 * angle - 0.35 + phase * 0.2);
+            };
+
+            let cachedPageName = '';
+            let cachedGalleryCards = [];
+            let cachedFooter = null;
+            let cachedTitleEl = null;
+            let cachedIntroEl = null;
+
+            const refreshPageCache = () => {
+                if (cachedPageName === currentPage) return;
+                cachedPageName = currentPage;
+                const pageEl = document.getElementById(`page-${currentPage}`);
+                if (!pageEl) {
+                    cachedGalleryCards = [];
+                    cachedFooter = null;
+                    cachedTitleEl = null;
+                    cachedIntroEl = null;
+                    return;
+                }
+                if (currentPage === 'home') {
+                    cachedGalleryCards = [];
+                    cachedFooter = null;
+                    cachedTitleEl = pageEl.querySelector('[data-editable-text="heroTitle"]');
+                    cachedIntroEl = pageEl.querySelector('[data-editable-text="heroSub"]');
+                } else {
+                    cachedGalleryCards = [...pageEl.querySelectorAll('.sortable-photo-item')];
+                    cachedFooter = pageEl.querySelector('.gallery-footer');
+                    cachedTitleEl = pageEl.querySelector('h2[data-editable-text]');
+                    cachedIntroEl = pageEl.querySelector('p[data-editable-text]');
+                }
+            };
+
+            const rectsOverlap = (r, l, t, r2, b2) => {
+                return r.width > 0 && r.height > 0 && r.right > l && r.left < r2 && r.bottom > t && r.top < b2;
+            };
+
+            let canReadPixels = true;
+
+            const renderHaloPixels = (haloRect, phase) => {
+                refreshPageCache();
+
+                const hl = haloRect.left;
+                const ht = haloRect.top;
+                const hr = hl + size;
+                const hb = ht + size;
+
+                patchCtx.save();
+                patchCtx.setTransform(1, 0, 0, 1, 0, 0);
+                patchCtx.imageSmoothingEnabled = true;
+                patchCtx.fillStyle = '#FFFFFF';
+                patchCtx.fillRect(0, 0, patchSize, patchSize);
+                patchCtx.scale(patchScale, patchScale);
+                patchCtx.translate(-hl, -ht);
+
+                if (currentPage === 'home') {
+                    const meImg = document.getElementById('hero-me-photo');
+                    if (meImg && meImg.complete && meImg.naturalWidth > 0) {
+                        const mr = meImg.getBoundingClientRect();
+                        if (rectsOverlap(mr, hl, ht, hr, hb)) {
+                            drawImageObjectFitContainLeftBottom(patchCtx, meImg, mr.left, mr.top, mr.width, mr.height);
+                        }
+                    }
+
+                    ['card-portraits', 'card-reportage'].forEach((cid) => {
+                        const card = document.getElementById(cid);
+                        if (!card) return;
+                        const cr = card.getBoundingClientRect();
+                        if (!rectsOverlap(cr, hl, ht, hr, hb)) return;
+                        patchCtx.fillStyle = '#F4F4F2';
+                        patchCtx.fillRect(cr.left, cr.top, cr.width, cr.height);
+                        const blurredCells = card.querySelectorAll('[data-grid-role="blurred"] > div');
+                        patchCtx.save();
+                        patchCtx.globalAlpha = 0.28;
+                        blurredCells.forEach((cell) => {
+                            const cellRect = cell.getBoundingClientRect();
+                            if (!rectsOverlap(cellRect, hl, ht, hr, hb)) return;
+                            patchCtx.fillStyle = cell.style.backgroundColor || '#d6d6d2';
+                            patchCtx.fillRect(cellRect.left, cellRect.top, cellRect.width, cellRect.height);
+                            const thumbImg = cell.querySelector('img');
+                            if (thumbImg && thumbImg.complete && thumbImg.naturalWidth > 0) {
+                                drawImageObjectFitCover(patchCtx, thumbImg, cellRect.left, cellRect.top, cellRect.width, cellRect.height);
+                            }
+                        });
+                        patchCtx.restore();
+                        patchCtx.strokeStyle = 'rgba(17, 17, 17, 0.16)';
+                        patchCtx.lineWidth = 1;
+                        patchCtx.strokeRect(cr.left + 0.5, cr.top + 0.5, cr.width - 1, cr.height - 1);
+                    });
+                } else {
+                    for (let i = 0; i < cachedGalleryCards.length; i++) {
+                        const card = cachedGalleryCards[i];
+                        if (card.style.display === 'none') continue;
+                        const r = card.getBoundingClientRect();
+                        if (!rectsOverlap(r, hl, ht, hr, hb)) continue;
+                        patchCtx.fillStyle = '#F4F4F2';
+                        patchCtx.fillRect(r.left, r.top, r.width, r.height);
+                        const img = card.querySelector('img');
+                        if (img && img.complete && img.naturalWidth > 0) {
+                            drawImageObjectFitCover(patchCtx, img, r.left, r.top, r.width, r.height);
+                        }
+                        patchCtx.strokeStyle = 'rgba(17, 17, 17, 0.16)';
+                        patchCtx.lineWidth = 1;
+                        patchCtx.strokeRect(r.left + 0.5, r.top + 0.5, r.width - 1, r.height - 1);
+                    }
+
+                    if (cachedFooter) {
+                        const fr = cachedFooter.getBoundingClientRect();
+                        if (rectsOverlap(fr, hl, ht, hr, hb)) {
+                            patchCtx.strokeStyle = 'rgba(0, 0, 0, 0.12)';
+                            patchCtx.lineWidth = 1;
+                            patchCtx.beginPath();
+                            patchCtx.moveTo(fr.left, fr.top + 0.5);
+                            patchCtx.lineTo(fr.right, fr.top + 0.5);
+                            patchCtx.stroke();
+
+                            const fcs = window.getComputedStyle(cachedFooter);
+                            patchCtx.fillStyle = '#525252';
+                            patchCtx.font = `${fcs.fontWeight} ${fcs.fontSize} ${fcs.fontFamily}`;
+                            patchCtx.textAlign = 'left';
+                            patchCtx.textBaseline = 'top';
+                            const spans = cachedFooter.querySelectorAll('span, a');
+                            spans.forEach((el) => {
+                                const sr = el.getBoundingClientRect();
+                                if (!rectsOverlap(sr, hl, ht, hr, hb)) return;
+                                patchCtx.fillText(el.innerText.trim(), sr.left, sr.top);
+                            });
+                        }
+                    }
+
+                    if (cachedTitleEl) {
+                        const tr = cachedTitleEl.getBoundingClientRect();
+                        if (rectsOverlap(tr, hl, ht, hr, hb)) {
+                            const tcs = window.getComputedStyle(cachedTitleEl);
+                            patchCtx.fillStyle = '#111111';
+                            patchCtx.font = `${tcs.fontWeight} ${tcs.fontSize} ${tcs.fontFamily}`;
+                            patchCtx.textAlign = 'left';
+                            patchCtx.textBaseline = 'top';
+                            patchCtx.fillText(cachedTitleEl.innerText.trim(), tr.left, tr.top);
+                        }
+                    }
+
+                    if (cachedIntroEl) {
+                        const pr = cachedIntroEl.getBoundingClientRect();
+                        if (rectsOverlap(pr, hl, ht, hr, hb)) {
+                            const pcs = window.getComputedStyle(cachedIntroEl);
+                            patchCtx.fillStyle = '#525252';
+                            patchCtx.font = `${pcs.fontWeight} ${pcs.fontSize} ${pcs.fontFamily}`;
+                            patchCtx.textAlign = 'left';
+                            patchCtx.textBaseline = 'top';
+                            const lh = parseFloat(pcs.lineHeight) || (parseFloat(pcs.fontSize) * 1.5);
+                            drawWrappedCanvasText(patchCtx, cachedIntroEl.innerText, pr.left, pr.top, pr.width + 12, lh);
+                        }
+                    }
+                }
+
+                patchCtx.restore();
+
+                haloCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+                haloCtx.clearRect(0, 0, size, size);
+
+                const pageLeft = hl + window.scrollX;
+                const pageTop = ht + window.scrollY;
+                const baseCol12 = Math.floor(pageLeft / 12);
+                const baseRow12 = Math.floor(pageTop / 12);
+                const startX12 = baseCol12 * 12 - pageLeft;
+                const startY12 = baseRow12 * 12 - pageTop;
+
+                let d0 = null;
+                if (canReadPixels) {
+                    try {
+                        d0 = patchCtx.getImageData(0, 0, patchSize, patchSize).data;
+                    } catch (_) {
+                        canReadPixels = false;
+                    }
+                }
+
+                const strokeTile = (rx, ry, tileSize, normDist) => {
+                    if (tileSize <= 3) return;
+                    const t = Math.max(0, 1 - normDist / 0.72);
+                    if (t <= 0.04) return;
+                    const baseAlpha = tileSize >= 12 ? 0.72 : 0.44;
+                    const alpha = baseAlpha * t * (tileSize >= 12 ? t : t * t);
+                    if (alpha < 0.025) return;
+                    const lw = dpr >= 2 ? 0.5 : (tileSize >= 12 ? 0.6 : 0.5);
+                    const half = lw * 0.5;
+                    haloCtx.strokeStyle = `rgba(17,17,17,${alpha.toFixed(3)})`;
+                    haloCtx.lineWidth = lw;
+                    haloCtx.strokeRect(rx + half, ry + half, tileSize - lw, tileSize - lw);
+                };
+
+                const drawTile = (tx, ty, tileSize, normDist) => {
+                    if (tx + tileSize <= 0 || ty + tileSize <= 0 || tx >= size || ty >= size) return;
+                    const rx = Math.round(tx);
+                    const ry = Math.round(ty);
+                    const fadeT = Math.max(0, Math.min(1, (normDist - 0.1) / 0.96));
+                    const tileAlpha = Math.max(0, 1 - Math.pow(fadeT, 1.55));
+                    if (tileAlpha < 0.04) return;
+
+                    if (d0) {
+                        const x0 = Math.max(0, Math.min(patchSize - 1, Math.floor(tx * patchScale)));
+                        const y0 = Math.max(0, Math.min(patchSize - 1, Math.floor(ty * patchScale)));
+                        const span = Math.max(1, Math.ceil(tileSize * patchScale));
+                        const x1 = Math.min(patchSize, x0 + span);
+                        const y1 = Math.min(patchSize, y0 + span);
+
+                        let sr = 0;
+                        let sg = 0;
+                        let sb = 0;
+                        let count = 0;
+                        for (let py = y0; py < y1; py++) {
+                            const rowOff = py * patchSize;
+                            for (let px = x0; px < x1; px++) {
+                                const idx = (rowOff + px) * 4;
+                                sr += d0[idx];
+                                sg += d0[idx + 1];
+                                sb += d0[idx + 2];
+                                count += 1;
+                            }
+                        }
+                        if (!count) return;
+                        const r = sr / count;
+                        const g = sg / count;
+                        const b = sb / count;
+                        const luma = 0.299 * r + 0.587 * g + 0.114 * b;
+
+                        if (luma < 246) {
+                            const proximity = Math.max(0, Math.min(1, 1 - normDist));
+                            const lift = 0.08 + 0.14 * proximity;
+                            const gain = 1.07 + 0.08 * proximity;
+                            const rOut = Math.min(255, Math.round(r * gain + (255 - r) * lift));
+                            const gOut = Math.min(255, Math.round(g * gain + (255 - g) * lift));
+                            const bOut = Math.min(255, Math.round(b * gain + (255 - b) * lift));
+                            haloCtx.fillStyle = `rgba(${rOut},${gOut},${bOut},${tileAlpha.toFixed(3)})`;
+                            haloCtx.fillRect(rx, ry, tileSize, tileSize);
+                        } else if (tileSize > 3 && normDist < 0.72) {
+                            haloCtx.fillStyle = `rgba(255,255,255,${tileAlpha.toFixed(3)})`;
+                            haloCtx.fillRect(rx, ry, tileSize, tileSize);
+                        }
+                        strokeTile(rx, ry, tileSize, normDist);
+                    } else {
+                        const sx = Math.max(0, Math.min(patchSize - 1, Math.floor((tx + tileSize * 0.5) * patchScale)));
+                        const sy = Math.max(0, Math.min(patchSize - 1, Math.floor((ty + tileSize * 0.5) * patchScale)));
+                        haloCtx.save();
+                        haloCtx.globalAlpha = tileAlpha;
+                        haloCtx.imageSmoothingEnabled = false;
+                        haloCtx.drawImage(patchCanvas, sx, sy, 1, 1, rx, ry, tileSize, tileSize);
+                        haloCtx.restore();
+                        strokeTile(rx, ry, tileSize, normDist);
+                    }
+                };
+
+                const maxReach = 50;
+                const cols = Math.ceil((size - startX12) / 12);
+                const rows = Math.ceil((size - startY12) / 12);
+
+                for (let ry = 0; ry < rows; ry++) {
+                    const gy = startY12 + ry * 12;
+                    const my = gy + 6;
+                    const dy = my - cy;
+                    if (Math.abs(dy) > maxReach + 6) continue;
+                    const worldRow12 = baseRow12 + ry;
+
+                    for (let rx = 0; rx < cols; rx++) {
+                        const gx = startX12 + rx * 12;
+                        const mx = gx + 6;
+                        const dx = mx - cx;
+                        if (Math.abs(dx) > maxReach + 6) continue;
+
+                        const dist12 = Math.hypot(dx, dy);
+                        if (dist12 > maxReach + 6 || dist12 < 11) continue;
+
+                        const worldCol12 = baseCol12 + rx;
+                        const angle12 = Math.atan2(dy, dx);
+                        const lobe12 = lobeAt(angle12, phase);
+                        const n12 = (dist12 - 17) / (25 * lobe12);
+                        const h12 = cellHash(worldCol12, worldRow12);
+
+                        if (n12 < 0.36 + (h12 - 0.5) * 0.24 && !(n12 > 0.12 && h12 > 0.78)) {
+                            drawTile(gx, gy, 12, Math.max(0, n12));
+                            continue;
+                        }
+
+                        if (n12 > 1.25) continue;
+
+                        for (let sy = 0; sy < 2; sy++) {
+                            const ty6 = gy + sy * 6;
+                            const my6 = ty6 + 3;
+                            const dy6 = my6 - cy;
+                            const worldRow6 = worldRow12 * 2 + sy;
+
+                            for (let sx = 0; sx < 2; sx++) {
+                                const tx6 = gx + sx * 6;
+                                const mx6 = tx6 + 3;
+                                const dx6 = mx6 - cx;
+                                const dist6 = Math.hypot(dx6, dy6);
+                                if (dist6 < 15 || dist6 > maxReach + 3) continue;
+
+                                const worldCol6 = worldCol12 * 2 + sx;
+                                const angle6 = Math.atan2(dy6, dx6);
+                                const lobe6 = lobeAt(angle6, phase);
+                                const n6 = (dist6 - 17) / (25 * lobe6);
+                                const h6 = cellHash(worldCol6, worldRow6);
+
+                                if (n6 < 0.74 + (h6 - 0.5) * 0.34 && !(n6 > 0.40 && h6 > 0.84)) {
+                                    drawTile(tx6, ty6, 6, Math.max(0, n6));
+                                    continue;
+                                }
+
+                                if (n6 > 1.18) continue;
+
+                                for (let uy = 0; uy < 2; uy++) {
+                                    const ty3 = ty6 + uy * 3;
+                                    const my3 = ty3 + 1.5;
+                                    const dy3 = my3 - cy;
+                                    const worldRow3 = worldRow6 * 2 + uy;
+
+                                    for (let ux = 0; ux < 2; ux++) {
+                                        const tx3 = tx6 + ux * 3;
+                                        const mx3 = tx3 + 1.5;
+                                        const dx3 = mx3 - cx;
+                                        const dist3 = Math.hypot(dx3, dy3);
+                                        if (dist3 < 17 || dist3 > maxReach) continue;
+
+                                        const worldCol3 = worldCol6 * 2 + ux;
+                                        const angle3 = Math.atan2(dy3, dx3);
+                                        const lobe3 = lobeAt(angle3, phase);
+                                        const n3 = (dist3 - 17) / (25 * lobe3);
+                                        const h3 = cellHash(worldCol3, worldRow3);
+
+                                        if (n3 < 0.98 + (h3 - 0.5) * 0.44) {
+                                            drawTile(tx3, ty3, 3, Math.max(0, n3));
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if (!d0) {
+                    haloCtx.save();
+                    haloCtx.globalCompositeOperation = 'source-atop';
+                    haloCtx.fillStyle = 'rgba(255, 255, 255, 0.18)';
+                    haloCtx.fillRect(0, 0, size, size);
+                    haloCtx.restore();
+                }
+            };
+
+            let haloDirty = true;
+            let lastSampleTime = 0;
+            let lastSampledX = 9999;
+            let lastSampledY = 9999;
+
+            markTgHaloDirty = () => {
+                cachedPageName = '';
+                haloDirty = true;
+                setTimeout(() => { haloDirty = true; }, 350);
+            };
+
+            window.addEventListener('scroll', () => {
+                haloDirty = true;
+            }, { passive: true });
+
+            window.addEventListener('resize', () => {
+                haloDirty = true;
+            }, { passive: true });
+
+            const expScale = 6.5;
+            const expMin = Math.pow(2, -expScale);
+            const easeSoftExpo = (t) => {
+                if (t <= 0) return 0;
+                if (t >= 1) return 1;
+                if (t < 0.5) {
+                    return ((Math.pow(2, expScale * (2 * t - 1)) - expMin) / (1 - expMin)) * 0.5;
+                }
+                return (1 - (Math.pow(2, -expScale * (2 * t - 1)) - expMin) / (1 - expMin)) * 0.5 + 0.5;
+            };
+
+            if (prefersReducedMotion()) {
+                requestAnimationFrame(() => renderHaloPixels(canvas.getBoundingClientRect(), 0));
+                window.addEventListener('scroll', () => {
+                    if (haloDirty) {
+                        haloDirty = false;
+                        renderHaloPixels(canvas.getBoundingClientRect(), 0);
+                    }
+                }, { passive: true });
+                return;
+            }
+
+            let isHovered = false;
+            let speedFactor = 1;
+            let lastNow = performance.now();
+
+            let curX = 0;
+            let curY = 0;
+            let segStartX = 0;
+            let segStartY = 0;
+            let segCtrlX = 0;
+            let segCtrlY = 0;
+            let segEndX = 0;
+            let segEndY = 0;
+            let segDuration = 2.6;
+            let segElapsed = 0;
+            let pauseRemaining = 0.6;
+            let burstStreak = 0;
+            let breathTime = Math.random() * Math.PI * 2;
+            let haloPhase = 0;
+
+            const pickNextSegment = () => {
+                const mobile = isMobileViewport();
+                const rangeX = mobile ? 13 : 19;
+                const rangeY = mobile ? 12 : 17;
+
+                segStartX = curX;
+                segStartY = curY;
+
+                let tx = (Math.random() * 2 - 1) * rangeX;
+                let ty = (Math.random() * 2 - 1) * rangeY;
+                const minJump = Math.min(rangeX, rangeY) * 0.85;
+                for (let tries = 0; tries < 8; tries++) {
+                    if (Math.hypot(tx - segStartX, ty - segStartY) >= minJump) break;
+                    tx = (Math.random() * 2 - 1) * rangeX;
+                    ty = (Math.random() * 2 - 1) * rangeY;
+                }
+
+                segEndX = tx;
+                segEndY = ty;
+
+                const midX = (segStartX + segEndX) * 0.5;
+                const midY = (segStartY + segEndY) * 0.5;
+                const dx = segEndX - segStartX;
+                const dy = segEndY - segStartY;
+                const perpScale = (Math.random() < 0.5 ? -1 : 1) * (0.28 + Math.random() * 0.42);
+                segCtrlX = Math.max(-rangeX * 1.15, Math.min(rangeX * 1.15, midX - dy * perpScale));
+                segCtrlY = Math.max(-rangeY * 1.15, Math.min(rangeY * 1.15, midY + dx * perpScale));
+
+                segDuration = 1.9 + Math.random() * 2.1;
+                segElapsed = 0;
+            };
+
+            btn.addEventListener('mouseenter', () => { isHovered = true; }, { passive: true });
+            btn.addEventListener('mouseleave', () => { isHovered = false; }, { passive: true });
+
+            const tick = (now) => {
+                requestAnimationFrame(tick);
+                if (document.hidden || isShutterAnimating || mobileLightboxOpen) {
+                    lastNow = now;
+                    return;
+                }
+
+                const dt = Math.min((now - lastNow) * 0.001, 0.05);
+                lastNow = now;
+                const targetSpeed = isHovered ? 0.12 : 1;
+                speedFactor += (targetSpeed - speedFactor) * Math.min(1, dt * 5);
+                const scaledDt = dt * speedFactor;
+                breathTime += scaledDt;
+                haloPhase += scaledDt * 0.85;
+
+                let renderX = curX;
+                let renderY = curY;
+
+                if (pauseRemaining > 0) {
+                    pauseRemaining -= scaledDt;
+                    const microX = Math.sin(breathTime * 0.95) * 1.05;
+                    const microY = Math.cos(breathTime * 0.78) * 1.05;
+                    renderX = curX + microX;
+                    renderY = curY + microY;
+                    const tr = `translate3d(${renderX.toFixed(2)}px, ${renderY.toFixed(2)}px, 0)`;
+                    btn.style.transform = tr;
+                    canvas.style.transform = tr;
+
+                    if (pauseRemaining <= 0) {
+                        curX = renderX;
+                        curY = renderY;
+                        pickNextSegment();
+                    }
+                } else {
+                    segElapsed += scaledDt;
+                    const rawT = Math.min(segElapsed / segDuration, 1);
+                    const e = easeSoftExpo(rawT);
+                    const inv = 1 - e;
+                    curX = inv * inv * segStartX + 2 * inv * e * segCtrlX + e * e * segEndX;
+                    curY = inv * inv * segStartY + 2 * inv * e * segCtrlY + e * e * segEndY;
+                    renderX = curX;
+                    renderY = curY;
+
+                    const tr = `translate3d(${renderX.toFixed(2)}px, ${renderY.toFixed(2)}px, 0)`;
+                    btn.style.transform = tr;
+                    canvas.style.transform = tr;
+
+                    if (rawT >= 1) {
+                        burstStreak += 1;
+                        if (burstStreak < 2 && Math.random() < 0.42) {
+                            pauseRemaining = 0.35 + Math.random() * 0.45;
+                        } else {
+                            burstStreak = 0;
+                            pauseRemaining = 0.9 + Math.random() * 1.25;
+                        }
+                    }
+                }
+
+                const movedDist = Math.hypot(renderX - lastSampledX, renderY - lastSampledY);
+                const elapsedSample = now - lastSampleTime;
+                if ((haloDirty && elapsedSample >= 20) || (movedDist >= 0.45 && elapsedSample >= 24) || elapsedSample >= 95) {
+                    lastSampleTime = now;
+                    lastSampledX = renderX;
+                    lastSampledY = renderY;
+                    haloDirty = false;
+                    renderHaloPixels(canvas.getBoundingClientRect(), haloPhase);
+                }
+            };
+
+            requestAnimationFrame(tick);
+            document.addEventListener('visibilitychange', () => {
+                if (!document.hidden) {
+                    lastNow = performance.now();
+                    haloDirty = true;
+                }
+            });
+        }
+
+        let cancelMobileAmbientPeek = null;
+        let resumeMobileAmbientPeek = null;
+
+        function initMobileHomeAmbientPeek() {
+            const cardA = document.getElementById('card-portraits');
+            const cardB = document.getElementById('card-reportage');
+            if (!cardA || !cardB) return;
+
+            const cards = [cardA, cardB];
+            const isTouchLike = () => isMobileViewport() || Boolean(window.matchMedia && window.matchMedia('(hover: none), (pointer: coarse)').matches);
+
+            let peekTimer = null;
+            let peekRaf = null;
+            let activeCard = null;
+            let nextCardIndex = Math.random() < 0.5 ? 0 : 1;
+
+            const clearCardPeek = (card) => {
+                if (!card) return;
+                card.classList.remove('ambient-peek-active');
+                card.style.transform = '';
+                const sharp = card.querySelector('.card-grid-layer-sharp');
+                const blurred = card.querySelector('.card-grid-layer-blurred');
+                const glare = card.querySelector('.steam-glare');
+                if (sharp) sharp.style.opacity = '';
+                if (blurred) blurred.style.opacity = '';
+                if (glare) {
+                    glare.style.opacity = '';
+                    glare.style.background = '';
+                }
+            };
+
+            const stopPeek = () => {
+                if (peekRaf) {
+                    cancelAnimationFrame(peekRaf);
+                    peekRaf = null;
+                }
+                if (peekTimer) {
+                    clearTimeout(peekTimer);
+                    peekTimer = null;
+                }
+                if (activeCard) {
+                    clearCardPeek(activeCard);
+                    activeCard = null;
+                }
+            };
+
+            cancelMobileAmbientPeek = stopPeek;
+            resumeMobileAmbientPeek = (delayMs = 1000) => {
+                if (!peekRaf && !peekTimer) {
+                    scheduleNextPeek(delayMs);
+                }
+            };
+
+            const smoothstep = (x) => {
+                const c = Math.max(0, Math.min(1, x));
+                return c * c * (3 - 2 * c);
+            };
+
+            const scheduleNextPeek = (delayMs) => {
+                if (peekTimer) clearTimeout(peekTimer);
+                peekTimer = setTimeout(() => {
+                    peekTimer = null;
+                    runPeekCycle();
+                }, delayMs);
+            };
+
+            const runPeekCycle = () => {
+                if (document.hidden || currentPage !== 'home' || isShutterAnimating || mobileLightboxOpen || isEditMode || prefersReducedMotion() || !isTouchLike()) {
+                    scheduleNextPeek(1400);
+                    return;
+                }
+
+                const card = cards[nextCardIndex];
+                nextCardIndex = nextCardIndex === 0 ? 1 : 0;
+
+                const rect = card.getBoundingClientRect();
+                if (!rect.width || !rect.height) {
+                    scheduleNextPeek(1200);
+                    return;
+                }
+
+                const w = rect.width;
+                const h = rect.height;
+                const cx = w * 0.5;
+                const cy = h * 0.5;
+
+                const startX = (0.16 + Math.random() * 0.68) * w;
+                const startY = (0.18 + Math.random() * 0.64) * h;
+                let endX = (0.16 + Math.random() * 0.68) * w;
+                let endY = (0.18 + Math.random() * 0.64) * h;
+                if (Math.hypot(endX - startX, endY - startY) < w * 0.32) {
+                    endX = startX < cx ? w * (0.68 + Math.random() * 0.16) : w * (0.16 + Math.random() * 0.16);
+                    endY = startY < cy ? h * (0.64 + Math.random() * 0.18) : h * (0.18 + Math.random() * 0.18);
+                }
+                const ctrlX = (0.2 + Math.random() * 0.6) * w;
+                const ctrlY = (0.2 + Math.random() * 0.6) * h;
+
+                const sharp = card.querySelector('.card-grid-layer-sharp');
+                const blurred = card.querySelector('.card-grid-layer-blurred');
+                const glare = card.querySelector('.steam-glare');
+
+                const duration = 2300 + Math.random() * 900;
+                const startTime = performance.now();
+                activeCard = card;
+                card.classList.add('ambient-peek-active');
+
+                const step = (now) => {
+                    if (activeCard !== card || document.hidden || currentPage !== 'home' || isShutterAnimating || mobileLightboxOpen || isEditMode || prefersReducedMotion() || !isTouchLike()) {
+                        clearCardPeek(card);
+                        if (activeCard === card) activeCard = null;
+                        peekRaf = null;
+                        scheduleNextPeek(1600);
+                        return;
+                    }
+
+                    const rawT = Math.min((now - startTime) / duration, 1);
+                    const fadeIn = smoothstep(rawT / 0.24);
+                    const fadeOut = smoothstep((1 - rawT) / 0.24);
+                    const env = Math.min(fadeIn, fadeOut);
+                    const u = smoothstep(rawT);
+                    const invU = 1 - u;
+
+                    const px = invU * invU * startX + 2 * invU * u * ctrlX + u * u * endX;
+                    const py = invU * invU * startY + 2 * invU * u * ctrlY + u * u * endY;
+
+                    const maxTilt = 7.5;
+                    const rotX = ((py - cy) / Math.max(cy, 1)) * -maxTilt * env;
+                    const rotY = ((px - cx) / Math.max(cx, 1)) * maxTilt * env;
+                    const sc = 1 + 0.022 * env;
+                    const liftY = -2.5 * env;
+
+                    card.style.transform = `perspective(900px) rotateX(${rotX.toFixed(2)}deg) rotateY(${rotY.toFixed(2)}deg) scale3d(${sc.toFixed(4)}, ${sc.toFixed(4)}, 1) translate3d(0, ${liftY.toFixed(2)}px, 0)`;
+                    card.style.setProperty('--lens-x', `${px.toFixed(1)}px`);
+                    card.style.setProperty('--lens-y', `${py.toFixed(1)}px`);
+
+                    if (sharp) sharp.style.opacity = (0.94 * env).toFixed(3);
+                    if (blurred) blurred.style.opacity = (0.24 + 0.14 * env).toFixed(3);
+                    if (glare) {
+                        const pctX = (px / Math.max(w, 1)) * 100;
+                        const pctY = (py / Math.max(h, 1)) * 100;
+                        glare.style.opacity = (0.72 * env).toFixed(3);
+                        glare.style.background = `radial-gradient(circle at ${pctX.toFixed(1)}% ${pctY.toFixed(1)}%, rgba(255,255,255,0.34) 0%, rgba(255,255,255,0) 65%)`;
+                    }
+
+                    if (rawT < 1) {
+                        peekRaf = requestAnimationFrame(step);
+                    } else {
+                        clearCardPeek(card);
+                        activeCard = null;
+                        peekRaf = null;
+                        scheduleNextPeek(1200 + Math.random() * 1200);
+                    }
+                };
+
+                peekRaf = requestAnimationFrame(step);
+            };
+
+            cards.forEach((c) => {
+                c.addEventListener('pointerdown', () => {
+                    stopPeek();
+                    scheduleNextPeek(2400);
+                }, { passive: true });
+            });
+
+            document.addEventListener('visibilitychange', () => {
+                if (document.hidden) {
+                    stopPeek();
+                } else if (currentPage === 'home' && isTouchLike() && !prefersReducedMotion()) {
+                    scheduleNextPeek(900);
+                }
+            });
+
+            scheduleNextPeek(950);
         }
 
         let mobileLightboxOpen = false;
@@ -2743,6 +3683,7 @@
         function switchPage(targetPage, fromHistory = false) {
             if (mobileLightboxOpen) closeMobileLightbox(null, true);
             if (isShutterAnimating || targetPage === currentPage) return;
+            if (cancelMobileAmbientPeek) cancelMobileAmbientPeek();
             isShutterAnimating = true;
 
             triggerHaptic('medium');
@@ -2831,6 +3772,10 @@
             requestAnimationFrame(() => {
                 if (window.remeasureTiltRects) window.remeasureTiltRects();
                 initDesktopScrollStandardUpgrade();
+                if (markTgHaloDirty) markTgHaloDirty();
+                if (targetPage === 'home' && resumeMobileAmbientPeek) {
+                    resumeMobileAmbientPeek(1100);
+                }
             });
         }
 
@@ -2959,6 +3904,7 @@
                 el.innerHTML = `
                     <img ${initialSrcAttr} data-lite-src="${liteSrc}" data-std-src="${stdSrc}" data-high-src="${highSrc}" onerror="if(this.src&&this.src!==this.dataset.stdSrc){this.src=this.dataset.stdSrc;this.dataset.stdUpgraded='1';}" alt="${labelPrefix} ${i + 1}" loading="lazy" decoding="async" draggable="false" oncontextmenu="return false;" class="absolute inset-0 w-full h-full object-cover" />
                     <div class="steam-glare"></div>
+                    <div class="steam-border"></div>
                 `;
                 fragment.appendChild(el);
             });
@@ -3184,10 +4130,56 @@
             setEditModeFlag: (val) => { isEditMode = Boolean(val); }
         };
 
+        function runShutterEntryReveal() {
+            if (!window.__shutterEntryPending) return;
+            window.__shutterEntryPending = false;
+            const shutterEl = document.getElementById('lamellar-shutter');
+            if (!shutterEl || prefersReducedMotion()) {
+                document.documentElement.classList.remove('shutter-entry-hold');
+                return;
+            }
+            isShutterAnimating = true;
+            shutterEl.classList.add('active');
+            renderXT4ShutterFrame(1);
+            document.documentElement.classList.remove('shutter-entry-hold');
+
+            requestAnimationFrame(() => {
+                captureViewportSnapshot(currentPage);
+                setShutterPixelProgress(1);
+                setTimeout(() => {
+                    captureViewportSnapshot(currentPage);
+                    const openDuration = 310;
+                    const openStart = performance.now();
+
+                    function animateOpen(nowOpen) {
+                        const elapsedOpen = nowOpen - openStart;
+                        const tOpen = Math.min(elapsedOpen / openDuration, 1);
+                        const easedOpen = 1 - Math.pow(tOpen, 3);
+
+                        renderXT4ShutterFrame(easedOpen);
+                        setShutterPixelProgress(easedOpen);
+
+                        if (tOpen < 1) {
+                            requestAnimationFrame(animateOpen);
+                        } else {
+                            renderXT4ShutterFrame(0);
+                            setShutterPixelProgress(0);
+                            shutterEl.classList.remove('active');
+                            isShutterAnimating = false;
+                        }
+                    }
+
+                    requestAnimationFrame(animateOpen);
+                }, 65);
+            });
+        }
+
         window.addEventListener('DOMContentLoaded', () => {
             detectNetworkQuality();
             initHapticEngine();
-            renderXT4ShutterFrame(0);
+            if (!window.__shutterEntryPending) {
+                renderXT4ShutterFrame(0);
+            }
 
             const activeCfg = getSiteConfig();
             buildGallery('portraits-sortable-grid', 'photos', activeCfg.portraits);
@@ -3198,9 +4190,12 @@
             populateCardGrid6x3('card-portraits', PORTRAITS_THUMBS);
             populateCardGrid6x3('card-reportage', DOCUMENTAL_THUMBS);
             initSteamCards();
+            initFloatingTelegram();
+            initMobileHomeAmbientPeek();
             initKeyboardCards();
             initMobileLightboxInteractions();
             initBrowserHistoryNavigation();
+            runShutterEntryReveal();
 
             let lastMobileState = isMobileViewport();
             window.addEventListener('resize', () => {

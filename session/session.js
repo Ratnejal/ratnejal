@@ -11,9 +11,11 @@ const state = {
     folderName: '',
     photos: [],
     cardEls: [],
-    zipFile: null,
+    zipOriginal: null,
+    zipWeb: null,
     activeDownloads: new Set(),
     lbOpen: false,
+    isShutterAnimating: false,
     lbIndex: 0,
     lbScale: 1,
     lbPanX: 0,
@@ -41,6 +43,7 @@ let sourceSnapshotCanvas = null;
 let lbPixelAnimRaf = null;
 let lbCurrentPixelProgress = 0;
 let lastAppliedLbPixelSize = -1;
+let lastAppliedShutterPixelSize = -1;
 let hoveredTiltFrame = null;
 
 class DriveApiError extends Error {
@@ -440,70 +443,149 @@ function captureViewportSnapshot() {
         ctx.letterSpacing = '0.02em';
     }
 
-    const frames = dom.photoGrid ? dom.photoGrid.querySelectorAll('.photo-frame') : [];
-    frames.forEach((frame) => {
-        const r = frame.getBoundingClientRect();
-        if (r.bottom < -40 || r.top > vh + 40 || r.width <= 0 || r.height <= 0) return;
+    const topNav = document.querySelector('.top-nav');
+    if (topNav) {
+        const nr = topNav.getBoundingClientRect();
+        if (nr.bottom > 0 && nr.top < vh) {
+            ctx.strokeStyle = 'rgba(17, 17, 17, 0.08)';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(nr.left, nr.bottom - 0.5);
+            ctx.lineTo(nr.right, nr.bottom - 0.5);
+            ctx.stroke();
 
-        ctx.fillStyle = '#F4F4F2';
-        ctx.fillRect(r.left, r.top, r.width, r.height);
-
-        const img = frame.querySelector('img');
-        if (img && img.complete && img.naturalWidth > 0) {
-            drawImageObjectFitCover(ctx, img, r.left, r.top, r.width, r.height);
-        }
-
-        ctx.strokeStyle = 'rgba(17, 17, 17, 0.16)';
-        ctx.lineWidth = 1;
-        ctx.strokeRect(r.left + 0.5, r.top + 0.5, r.width - 1, r.height - 1);
-    });
-
-    const buttons = dom.photoGrid ? dom.photoGrid.querySelectorAll('.dl-btn') : [];
-    buttons.forEach((btn) => {
-        const br = btn.getBoundingClientRect();
-        if (br.bottom < -20 || br.top > vh + 20 || br.width <= 0 || br.height <= 0) return;
-        ctx.fillStyle = '#FFFFFF';
-        ctx.fillRect(br.left, br.top, br.width, br.height);
-        ctx.strokeStyle = 'rgba(17, 17, 17, 0.22)';
-        ctx.lineWidth = 1;
-        ctx.strokeRect(br.left + 0.5, br.top + 0.5, br.width - 1, br.height - 1);
-    });
-
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'top';
-
-    if (dom.sessionTitle) {
-        const tr = dom.sessionTitle.getBoundingClientRect();
-        if (tr.bottom > 0 && tr.top < vh) {
-            const tcs = window.getComputedStyle(dom.sessionTitle);
-            ctx.fillStyle = '#111111';
-            ctx.font = `${tcs.fontWeight} ${tcs.fontSize} ${tcs.fontFamily}`;
-            const lh = parseFloat(tcs.lineHeight) || (parseFloat(tcs.fontSize) * 1.25);
-            drawWrappedCanvasText(ctx, dom.sessionTitle.innerText, tr.left, tr.top, tr.width + 12, lh);
+            const brand = topNav.querySelector('.brand-link');
+            if (brand) {
+                const br = brand.getBoundingClientRect();
+                const bcs = window.getComputedStyle(brand);
+                ctx.textAlign = 'left';
+                ctx.textBaseline = 'top';
+                ctx.fillStyle = '#111111';
+                ctx.font = `${bcs.fontWeight} ${bcs.fontSize} ${bcs.fontFamily}`;
+                ctx.fillText(brand.innerText.trim(), br.left, br.top);
+            }
+            if (dom.navCount && dom.navCount.innerText.trim()) {
+                const cr = dom.navCount.getBoundingClientRect();
+                const ccs = window.getComputedStyle(dom.navCount);
+                ctx.textAlign = 'left';
+                ctx.textBaseline = 'top';
+                ctx.fillStyle = '#737373';
+                ctx.font = `${ccs.fontWeight} ${ccs.fontSize} ${ccs.fontFamily}`;
+                ctx.fillText(dom.navCount.innerText.trim(), cr.left, cr.top);
+            }
         }
     }
 
-    if (dom.sessionMeta) {
-        const mr = dom.sessionMeta.getBoundingClientRect();
-        if (mr.bottom > 0 && mr.top < vh) {
-            const mcs = window.getComputedStyle(dom.sessionMeta);
-            ctx.fillStyle = '#525252';
-            ctx.font = `${mcs.fontWeight} ${mcs.fontSize} ${mcs.fontFamily}`;
-            ctx.fillText(dom.sessionMeta.innerText.trim(), mr.left, mr.top);
-        }
-    }
+    if (dom.stateError && !dom.stateError.classList.contains('hidden')) {
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'top';
+        [
+            { el: dom.errorCode, color: '#737373', wrap: false },
+            { el: dom.errorTitle, color: '#111111', wrap: true },
+            { el: dom.errorDesc, color: '#525252', wrap: true }
+        ].forEach(({ el, color, wrap }) => {
+            if (!el || !el.innerText.trim()) return;
+            const er = el.getBoundingClientRect();
+            if (er.bottom < 0 || er.top > vh) return;
+            const ecs = window.getComputedStyle(el);
+            ctx.fillStyle = color;
+            ctx.font = `${ecs.fontWeight} ${ecs.fontSize} ${ecs.fontFamily}`;
+            if (wrap) {
+                const lh = parseFloat(ecs.lineHeight) || (parseFloat(ecs.fontSize) * 1.4);
+                drawWrappedCanvasText(ctx, el.innerText, er.left, er.top, er.width + 12, lh);
+            } else {
+                ctx.fillText(el.innerText.trim(), er.left, er.top);
+            }
+        });
 
-    [dom.zipBtn, dom.driveBtn].forEach((actionBtn) => {
-        if (!actionBtn || actionBtn.classList.contains('hidden')) return;
-        const ar = actionBtn.getBoundingClientRect();
-        if (ar.bottom < 0 || ar.top > vh || ar.width <= 0 || ar.height <= 0) return;
-        const isPrimary = actionBtn.classList.contains('btn-primary');
-        ctx.fillStyle = isPrimary ? '#111111' : '#FFFFFF';
-        ctx.fillRect(ar.left, ar.top, ar.width, ar.height);
-        ctx.strokeStyle = isPrimary ? '#111111' : 'rgba(17, 17, 17, 0.3)';
-        ctx.lineWidth = 1;
-        ctx.strokeRect(ar.left + 0.5, ar.top + 0.5, ar.width - 1, ar.height - 1);
-    });
+        const errBtns = dom.errorActions ? dom.errorActions.querySelectorAll('.btn') : [];
+        errBtns.forEach((btn) => {
+            const ar = btn.getBoundingClientRect();
+            if (ar.bottom < 0 || ar.top > vh || ar.width <= 0 || ar.height <= 0) return;
+            const isPrimary = btn.classList.contains('btn-primary');
+            ctx.fillStyle = isPrimary ? '#111111' : '#FFFFFF';
+            ctx.fillRect(ar.left, ar.top, ar.width, ar.height);
+            ctx.strokeStyle = isPrimary ? '#111111' : 'rgba(17, 17, 17, 0.3)';
+            ctx.lineWidth = 1;
+            ctx.strokeRect(ar.left + 0.5, ar.top + 0.5, ar.width - 1, ar.height - 1);
+        });
+    } else if (dom.stateLoading && !dom.stateLoading.classList.contains('hidden')) {
+        const skeletons = dom.stateLoading.querySelectorAll('.skeleton-card');
+        skeletons.forEach((card) => {
+            const sr = card.getBoundingClientRect();
+            if (sr.bottom < -20 || sr.top > vh + 20 || sr.width <= 0 || sr.height <= 0) return;
+            ctx.fillStyle = '#F4F4F2';
+            ctx.fillRect(sr.left, sr.top, sr.width, sr.height);
+            ctx.strokeStyle = 'rgba(17, 17, 17, 0.14)';
+            ctx.lineWidth = 1;
+            ctx.strokeRect(sr.left + 0.5, sr.top + 0.5, sr.width - 1, sr.height - 1);
+        });
+    } else {
+        const frames = dom.photoGrid ? dom.photoGrid.querySelectorAll('.photo-frame') : [];
+        frames.forEach((frame) => {
+            const r = frame.getBoundingClientRect();
+            if (r.bottom < -40 || r.top > vh + 40 || r.width <= 0 || r.height <= 0) return;
+
+            ctx.fillStyle = '#F4F4F2';
+            ctx.fillRect(r.left, r.top, r.width, r.height);
+
+            const img = frame.querySelector('img');
+            if (img && img.complete && img.naturalWidth > 0) {
+                drawImageObjectFitCover(ctx, img, r.left, r.top, r.width, r.height);
+            }
+
+            ctx.strokeStyle = 'rgba(17, 17, 17, 0.16)';
+            ctx.lineWidth = 1;
+            ctx.strokeRect(r.left + 0.5, r.top + 0.5, r.width - 1, r.height - 1);
+        });
+
+        const buttons = dom.photoGrid ? dom.photoGrid.querySelectorAll('.dl-btn') : [];
+        buttons.forEach((btn) => {
+            const br = btn.getBoundingClientRect();
+            if (br.bottom < -20 || br.top > vh + 20 || br.width <= 0 || br.height <= 0) return;
+            ctx.fillStyle = '#FFFFFF';
+            ctx.fillRect(br.left, br.top, br.width, br.height);
+            ctx.strokeStyle = 'rgba(17, 17, 17, 0.22)';
+            ctx.lineWidth = 1;
+            ctx.strokeRect(br.left + 0.5, br.top + 0.5, br.width - 1, br.height - 1);
+        });
+
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'top';
+
+        if (dom.sessionTitle) {
+            const tr = dom.sessionTitle.getBoundingClientRect();
+            if (tr.bottom > 0 && tr.top < vh) {
+                const tcs = window.getComputedStyle(dom.sessionTitle);
+                ctx.fillStyle = '#111111';
+                ctx.font = `${tcs.fontWeight} ${tcs.fontSize} ${tcs.fontFamily}`;
+                const lh = parseFloat(tcs.lineHeight) || (parseFloat(tcs.fontSize) * 1.25);
+                drawWrappedCanvasText(ctx, dom.sessionTitle.innerText, tr.left, tr.top, tr.width + 12, lh);
+            }
+        }
+
+        if (dom.sessionMeta) {
+            const mr = dom.sessionMeta.getBoundingClientRect();
+            if (mr.bottom > 0 && mr.top < vh) {
+                const mcs = window.getComputedStyle(dom.sessionMeta);
+                ctx.fillStyle = '#525252';
+                ctx.font = `${mcs.fontWeight} ${mcs.fontSize} ${mcs.fontFamily}`;
+                ctx.fillText(dom.sessionMeta.innerText.trim(), mr.left, mr.top);
+            }
+        }
+
+        [dom.zipBtn, dom.zipWebBtn, dom.driveBtn].forEach((actionBtn) => {
+            if (!actionBtn || actionBtn.classList.contains('hidden')) return;
+            const ar = actionBtn.getBoundingClientRect();
+            if (ar.bottom < 0 || ar.top > vh || ar.width <= 0 || ar.height <= 0) return;
+            const isPrimary = actionBtn.classList.contains('btn-primary');
+            ctx.fillStyle = isPrimary ? '#111111' : '#FFFFFF';
+            ctx.fillRect(ar.left, ar.top, ar.width, ar.height);
+            ctx.strokeStyle = isPrimary ? '#111111' : 'rgba(17, 17, 17, 0.3)';
+            ctx.lineWidth = 1;
+            ctx.strokeRect(ar.left + 0.5, ar.top + 0.5, ar.width - 1, ar.height - 1);
+        });
+    }
 
     ctx.restore();
 }
@@ -551,9 +633,129 @@ function renderPixelSurface(pixelSize, brightnessVal = 1) {
 
 function hidePixelSurface() {
     if (dom.pixelSurface) {
-        dom.pixelSurface.classList.remove('active');
+        dom.pixelSurface.classList.remove('active', 'shutter-mode');
     }
     sourceSnapshotCanvas = null;
+}
+
+function renderXT4ShutterFrame(progress) {
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const blade1 = document.getElementById('blade-1');
+    const blade2 = document.getElementById('blade-2');
+    const blade3 = document.getElementById('blade-3');
+    if (!blade1 || !blade2 || !blade3) return;
+
+    const arcRadiusX = Math.min(vw * 0.11, 130);
+    const arcOffsetX = -Math.sin(progress * Math.PI) * arcRadiusX;
+    const stowedY = -vh * 0.45;
+    const targetY1 = vh * 0.0;
+    const targetY2 = vh * 0.32;
+    const targetY3 = vh * 0.64;
+
+    const y1 = stowedY + (targetY1 - stowedY) * progress;
+    const y2 = stowedY + (targetY2 - stowedY) * progress;
+    const y3 = stowedY + (targetY3 - stowedY) * progress;
+
+    const x1 = arcOffsetX * 0.55;
+    const x2 = arcOffsetX * 0.82;
+    const x3 = arcOffsetX * 1.08;
+
+    blade1.style.transform = `translate3d(${x1.toFixed(1)}px, ${y1.toFixed(1)}px, 0)`;
+    blade2.style.transform = `translate3d(${x2.toFixed(1)}px, ${y2.toFixed(1)}px, 0)`;
+    blade3.style.transform = `translate3d(${x3.toFixed(1)}px, ${y3.toFixed(1)}px, 0)`;
+
+    const pinBaseX = vw * 0.86;
+    const updatePinGroup = (groupId, px, py) => {
+        const g = document.getElementById(groupId);
+        if (g) g.setAttribute('transform', `translate(${px.toFixed(1)}, ${py.toFixed(1)})`);
+    };
+
+    updatePinGroup('pin-group-1', pinBaseX + x1, y1 + vh * 0.18);
+    updatePinGroup('pin-group-2', pinBaseX + x2 - 14, y2 + vh * 0.18);
+    updatePinGroup('pin-group-3', pinBaseX + x3 - 28, y3 + vh * 0.18);
+}
+
+function setShutterPixelProgress(easedProgress) {
+    const overlay = dom.shutterGridOverlay;
+    if (easedProgress <= 0.02) {
+        if (overlay) overlay.classList.remove('active');
+        lastAppliedShutterPixelSize = -1;
+        hidePixelSurface();
+        return;
+    }
+
+    if (dom.pixelSurface) {
+        dom.pixelSurface.classList.add('shutter-mode');
+    }
+    if (overlay) overlay.classList.add('active');
+    const rawPixelSize = Math.max(2, Math.round(2 + 26 * easedProgress));
+    const pixelSize = rawPixelSize % 2 === 0 ? rawPixelSize : rawPixelSize + 1;
+
+    if (pixelSize !== lastAppliedShutterPixelSize) {
+        lastAppliedShutterPixelSize = pixelSize;
+        renderPixelSurface(pixelSize, 1);
+        if (overlay) {
+            overlay.style.setProperty('--px-grid-size', `${pixelSize}px`);
+        }
+    }
+}
+
+function resetShutterOverlay() {
+    state.isShutterAnimating = false;
+    renderXT4ShutterFrame(0);
+    setShutterPixelProgress(0);
+    if (dom.shutterEl) {
+        dom.shutterEl.classList.remove('active');
+    }
+}
+
+function navigateHomeWithShutter(targetHref) {
+    const dest = targetHref || '/';
+    if (state.isShutterAnimating) return;
+    state.isShutterAnimating = true;
+    triggerHaptic(12);
+
+    if (hoveredTiltFrame) {
+        resetCardTilt(hoveredTiltFrame);
+        hoveredTiltFrame = null;
+    }
+
+    if (prefersReducedMotion() || !dom.shutterEl) {
+        window.location.href = dest;
+        return;
+    }
+
+    if (lbPixelAnimRaf) {
+        cancelAnimationFrame(lbPixelAnimRaf);
+        lbPixelAnimRaf = null;
+    }
+
+    captureViewportSnapshot();
+    dom.shutterEl.classList.add('active');
+    const closeDuration = 280;
+    const startTime = performance.now();
+
+    function animateClose(now) {
+        const elapsed = now - startTime;
+        const t = Math.min(elapsed / closeDuration, 1);
+        const eased = 1 - Math.pow(1 - t, 3);
+
+        renderXT4ShutterFrame(eased);
+        setShutterPixelProgress(eased);
+
+        if (t < 1) {
+            requestAnimationFrame(animateClose);
+        } else {
+            renderXT4ShutterFrame(1);
+            try {
+                sessionStorage.setItem('ratnejal-shutter-entry', String(Date.now()));
+            } catch (_) {}
+            window.location.href = dest;
+        }
+    }
+
+    requestAnimationFrame(animateClose);
 }
 
 function setLightboxPixelProgress(eased) {
@@ -609,6 +811,7 @@ function animateLightboxPixel(targetState, duration = 260, onDone) {
 
 function applyCardTilt(frame, clientX, clientY) {
     const glare = frame.querySelector('.steam-glare');
+    const borderEl = frame.querySelector('.steam-border');
     const rect = frame._restRect || frame.getBoundingClientRect();
     const x = clientX - rect.left;
     const y = clientY - rect.top;
@@ -630,18 +833,26 @@ function applyCardTilt(frame, clientX, clientY) {
         frame.style.boxShadow = `${(-rotateY * 1.1).toFixed(1)}px ${(rotateX * 1.1 + 14).toFixed(1)}px 28px rgba(0,0,0,0.14)`;
     }
 
+    const percentX = (x / Math.max(rect.width, 1)) * 100;
+    const percentY = (y / Math.max(rect.height, 1)) * 100;
+
     if (glare) {
-        const percentX = (x / Math.max(rect.width, 1)) * 100;
-        const percentY = (y / Math.max(rect.height, 1)) * 100;
         const glareAlpha = (IS_GECKO || IS_WEBKIT) ? 0.34 : 0.55;
         glare.style.opacity = '1';
         glare.style.background = `radial-gradient(circle at ${percentX.toFixed(1)}% ${percentY.toFixed(1)}%, rgba(255,255,255,${glareAlpha}) 0%, rgba(255,255,255,0) 65%)`;
+    }
+
+    if (borderEl) {
+        const edgeRadius = Math.max(115, Math.round(Math.hypot(rect.width, rect.height) * 0.44));
+        borderEl.style.opacity = '1';
+        borderEl.style.background = `radial-gradient(circle ${edgeRadius}px at ${percentX.toFixed(1)}% ${percentY.toFixed(1)}%, rgba(17,17,17,0.95) 0%, rgba(17,17,17,0.58) 42%, rgba(17,17,17,0.12) 72%, rgba(17,17,17,0) 100%)`;
     }
 }
 
 function resetCardTilt(frame) {
     if (!frame) return;
     const glare = frame.querySelector('.steam-glare');
+    const borderEl = frame.querySelector('.steam-border');
     frame.classList.remove('tilt-active');
     frame.style.transform = '';
     frame.style.boxShadow = '';
@@ -652,59 +863,27 @@ function resetCardTilt(frame) {
     if (glare) {
         glare.style.opacity = '0';
     }
+    if (borderEl) {
+        borderEl.style.opacity = '0';
+    }
 }
 
 function initSteamCards() {
     let mouseMoveRaf = null;
+    let scrollSyncTimer = null;
     let pendingX = 0;
     let pendingY = 0;
+    let lastPointerX = 0;
+    let lastPointerY = 0;
+    let hasPointerPos = false;
     const isTouchOnly = Boolean(window.matchMedia && window.matchMedia('(hover: none)').matches);
+
+    const canTilt = () => !state.lbOpen && !state.isShutterAnimating && !isMobileViewport() && !isTouchOnly && !prefersReducedMotion();
 
     const inside = (r, x, y, margin) =>
         r && r.width > 0 && r.height > 0 &&
         x >= r.left - margin && x <= r.right + margin &&
         y >= r.top - margin && y <= r.bottom + margin;
-
-    window.addEventListener('mouseover', (e) => {
-        if (state.lbOpen || isMobileViewport() || isTouchOnly || prefersReducedMotion()) return;
-        const candidate = e.target.closest('.photo-frame.steam-card');
-        if (!candidate || candidate === hoveredTiltFrame) return;
-
-        if (hoveredTiltFrame && hoveredTiltFrame !== candidate) {
-            resetCardTilt(hoveredTiltFrame);
-        }
-        candidate._restRect = candidate.getBoundingClientRect();
-        hoveredTiltFrame = candidate;
-    }, { passive: true });
-
-    window.addEventListener('mousemove', (e) => {
-        if (state.lbOpen || isMobileViewport() || isTouchOnly || prefersReducedMotion()) {
-            if (hoveredTiltFrame) {
-                resetCardTilt(hoveredTiltFrame);
-                hoveredTiltFrame = null;
-            }
-            return;
-        }
-        if (!hoveredTiltFrame) return;
-        pendingX = e.clientX;
-        pendingY = e.clientY;
-        if (mouseMoveRaf) return;
-
-        mouseMoveRaf = requestAnimationFrame(() => {
-            mouseMoveRaf = null;
-            if (!hoveredTiltFrame || !document.body.contains(hoveredTiltFrame)) {
-                hoveredTiltFrame = null;
-                return;
-            }
-            const r = hoveredTiltFrame._restRect;
-            if (r && inside(r, pendingX, pendingY, 22)) {
-                applyCardTilt(hoveredTiltFrame, pendingX, pendingY);
-            } else {
-                resetCardTilt(hoveredTiltFrame);
-                hoveredTiltFrame = null;
-            }
-        });
-    }, { passive: true });
 
     const clearTilt = () => {
         if (hoveredTiltFrame) {
@@ -713,8 +892,134 @@ function initSteamCards() {
         }
     };
 
-    window.addEventListener('scroll', clearTilt, { passive: true });
-    window.addEventListener('resize', clearTilt, { passive: true });
+    const activateCandidate = (candidate, clientX, clientY) => {
+        if (!candidate) return;
+        if (hoveredTiltFrame && hoveredTiltFrame !== candidate) {
+            resetCardTilt(hoveredTiltFrame);
+        }
+        if (window.getComputedStyle(candidate).transform !== 'none') {
+            candidate.style.transition = 'none';
+            candidate.style.transform = 'none';
+            candidate._restRect = candidate.getBoundingClientRect();
+            candidate.style.transform = '';
+            candidate.style.transition = '';
+        } else {
+            candidate._restRect = candidate.getBoundingClientRect();
+        }
+        hoveredTiltFrame = candidate;
+        applyCardTilt(candidate, clientX, clientY);
+    };
+
+    const findFrameAtPoint = (x, y) => {
+        const el = document.elementFromPoint(x, y);
+        return (el && el.closest) ? el.closest('.photo-frame.steam-card') : null;
+    };
+
+    const syncTiltUnderPointer = () => {
+        if (!hasPointerPos || !canTilt()) {
+            clearTilt();
+            return;
+        }
+        const candidate = findFrameAtPoint(lastPointerX, lastPointerY);
+        if (!candidate) {
+            clearTilt();
+            return;
+        }
+        activateCandidate(candidate, lastPointerX, lastPointerY);
+    };
+
+    window.addEventListener('mouseover', (e) => {
+        lastPointerX = e.clientX;
+        lastPointerY = e.clientY;
+        hasPointerPos = true;
+        if (!canTilt()) return;
+        const candidate = e.target && e.target.closest ? e.target.closest('.photo-frame.steam-card') : null;
+        if (!candidate || candidate === hoveredTiltFrame) return;
+        activateCandidate(candidate, e.clientX, e.clientY);
+    }, { passive: true });
+
+    window.addEventListener('mousemove', (e) => {
+        lastPointerX = e.clientX;
+        lastPointerY = e.clientY;
+        hasPointerPos = true;
+        if (!canTilt()) {
+            clearTilt();
+            return;
+        }
+        pendingX = e.clientX;
+        pendingY = e.clientY;
+        if (mouseMoveRaf) return;
+
+        mouseMoveRaf = requestAnimationFrame(() => {
+            mouseMoveRaf = null;
+            if (!canTilt()) {
+                clearTilt();
+                return;
+            }
+            if (hoveredTiltFrame && !document.body.contains(hoveredTiltFrame)) {
+                hoveredTiltFrame = null;
+            }
+            if (!hoveredTiltFrame) {
+                const candidate = findFrameAtPoint(pendingX, pendingY);
+                if (candidate) {
+                    activateCandidate(candidate, pendingX, pendingY);
+                }
+                return;
+            }
+            const r = hoveredTiltFrame._restRect;
+            if (r && inside(r, pendingX, pendingY, 0)) {
+                applyCardTilt(hoveredTiltFrame, pendingX, pendingY);
+            } else if (r && inside(r, pendingX, pendingY, 22)) {
+                const under = findFrameAtPoint(pendingX, pendingY);
+                if (under && under !== hoveredTiltFrame) {
+                    activateCandidate(under, pendingX, pendingY);
+                } else {
+                    applyCardTilt(hoveredTiltFrame, pendingX, pendingY);
+                }
+            } else {
+                clearTilt();
+                const under = findFrameAtPoint(pendingX, pendingY);
+                if (under) {
+                    activateCandidate(under, pendingX, pendingY);
+                }
+            }
+        });
+    }, { passive: true });
+
+    window.addEventListener('wheel', (e) => {
+        lastPointerX = e.clientX;
+        lastPointerY = e.clientY;
+        hasPointerPos = true;
+    }, { passive: true });
+
+    window.addEventListener('scroll', () => {
+        clearTilt();
+        if (scrollSyncTimer) {
+            window.clearTimeout(scrollSyncTimer);
+        }
+        scrollSyncTimer = window.setTimeout(() => {
+            scrollSyncTimer = null;
+            syncTiltUnderPointer();
+        }, 65);
+    }, { passive: true });
+
+    window.addEventListener('resize', () => {
+        if (scrollSyncTimer) {
+            window.clearTimeout(scrollSyncTimer);
+            scrollSyncTimer = null;
+        }
+        clearTilt();
+    }, { passive: true });
+
+    document.documentElement.addEventListener('mouseleave', () => {
+        hasPointerPos = false;
+        clearTilt();
+    }, { passive: true });
+
+    window.addEventListener('blur', () => {
+        hasPointerPos = false;
+        clearTilt();
+    }, { passive: true });
 }
 
 function computeJustifiedRows(photos, containerWidth) {
@@ -869,8 +1174,12 @@ function createPhotoCardElement(photo, index) {
     const glare = document.createElement('div');
     glare.className = 'steam-glare';
 
+    const borderEl = document.createElement('div');
+    borderEl.className = 'steam-border';
+
     frame.appendChild(img);
     frame.appendChild(glare);
+    frame.appendChild(borderEl);
 
     const bar = document.createElement('div');
     bar.className = 'photo-bar';
@@ -932,8 +1241,6 @@ function layoutPhotoRows(force = false) {
             const maxW = Math.round(row.rowHeight * row.sumRatio + (row.items.length - 1) * row.gap);
             rowEl.style.maxWidth = `${Math.min(width, maxW)}px`;
         }
-        const intrinsicH = Math.max(180, Math.round(row.rowHeight + 66));
-        rowEl.style.containIntrinsicBlockSize = `auto ${intrinsicH}px`;
 
         row.items.forEach(({ photo, index }) => {
             const card = state.cardEls[index];
@@ -967,13 +1274,22 @@ function renderGallery() {
     dom.sessionMeta.textContent = metaParts.join(' · ');
     dom.navCount.textContent = `${count} фото`;
 
-    if (state.zipFile) {
-        dom.zipBtn.href = buildDriveDownloadUrl(state.zipFile.id);
-        const zipSizeStr = formatFileSize(state.zipFile.size);
+    if (state.zipOriginal) {
+        dom.zipBtn.href = buildDriveDownloadUrl(state.zipOriginal.id);
+        const zipSizeStr = formatFileSize(state.zipOriginal.size);
         dom.zipSize.textContent = zipSizeStr ? `· ${zipSizeStr}` : '';
         dom.zipBtn.classList.remove('hidden');
     } else {
         dom.zipBtn.classList.add('hidden');
+    }
+
+    if (state.zipWeb) {
+        dom.zipWebBtn.href = buildDriveDownloadUrl(state.zipWeb.id);
+        const zipWebSizeStr = formatFileSize(state.zipWeb.size);
+        dom.zipWebSize.textContent = zipWebSizeStr ? `· ${zipWebSizeStr}` : '';
+        dom.zipWebBtn.classList.remove('hidden');
+    } else {
+        dom.zipWebBtn.classList.add('hidden');
     }
 
     dom.driveBtn.href = buildDriveFolderUrl(state.folderId);
@@ -1555,7 +1871,27 @@ function bindGridInteractions() {
     });
 
     dom.zipBtn.addEventListener('click', () => triggerHaptic(10));
+    if (dom.zipWebBtn) {
+        dom.zipWebBtn.addEventListener('click', () => triggerHaptic(10));
+    }
     dom.driveBtn.addEventListener('click', () => triggerHaptic(8));
+
+    document.addEventListener('click', (e) => {
+        if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+        const link = e.target && e.target.closest ? e.target.closest('a[href]') : null;
+        if (!link) return;
+        if (link.target && link.target !== '_self') return;
+        const rawHref = link.getAttribute('href');
+        if (rawHref !== '/' && rawHref !== '../' && rawHref !== '/index.html') return;
+        e.preventDefault();
+        navigateHomeWithShutter('/');
+    });
+
+    window.addEventListener('pageshow', (e) => {
+        if (e.persisted) {
+            resetShutterOverlay();
+        }
+    });
 }
 
 function initKeyboardFocusMode() {
@@ -1596,7 +1932,7 @@ async function loadSession() {
         state.folderName = (meta && meta.name) ? meta.name.trim() : 'съёмка';
 
         let webFolder = null;
-        let zipCandidate = null;
+        const zipFiles = [];
         const originals = [];
 
         rootItems.forEach((item) => {
@@ -1610,9 +1946,7 @@ async function loadSession() {
                 item.mimeType === 'application/x-zip-compressed' ||
                 /\.zip$/i.test(item.name || '');
             if (isZip) {
-                if (!zipCandidate || (Number(item.size) || 0) > (Number(zipCandidate.size) || 0)) {
-                    zipCandidate = item;
-                }
+                zipFiles.push(item);
                 return;
             }
             if (item.mimeType && item.mimeType.startsWith('image/')) {
@@ -1634,26 +1968,37 @@ async function loadSession() {
             }
         }
 
-        state.zipFile = zipCandidate;
+        zipFiles.sort((a, b) => (Number(b.size) || 0) - (Number(a.size) || 0));
+        state.zipOriginal = zipFiles.length >= 1 ? zipFiles[0] : null;
+        state.zipWeb = zipFiles.length >= 2 ? zipFiles[zipFiles.length - 1] : null;
         state.photos = matchWebFiles(originals, webImages);
 
         if (!state.photos.length) {
             document.title = `${state.folderName} — ratnejal`;
             const emptyActions = [];
-            if (state.zipFile) {
-                const sizeText = formatFileSize(state.zipFile.size);
+            if (state.zipOriginal) {
+                const sizeText = formatFileSize(state.zipOriginal.size);
                 emptyActions.push({
-                    label: sizeText ? `скачать архив (${sizeText})` : 'скачать архив (zip)',
-                    href: buildDriveDownloadUrl(state.zipFile.id),
+                    label: sizeText ? `скачать оригиналы (zip) · ${sizeText}` : 'скачать оригиналы (zip)',
+                    href: buildDriveDownloadUrl(state.zipOriginal.id),
                     external: true,
                     primary: true
+                });
+            }
+            if (state.zipWeb) {
+                const webSizeText = formatFileSize(state.zipWeb.size);
+                emptyActions.push({
+                    label: webSizeText ? `скачать для соцсетей (zip) · ${webSizeText}` : 'скачать для соцсетей (zip)',
+                    href: buildDriveDownloadUrl(state.zipWeb.id),
+                    external: true,
+                    primary: false
                 });
             }
             emptyActions.push({
                 label: 'открыть в google диске →',
                 href: buildDriveFolderUrl(folderId),
                 external: true,
-                primary: !state.zipFile
+                primary: !state.zipOriginal
             });
             showError({
                 code: state.folderName,
@@ -1709,6 +2054,8 @@ async function loadSession() {
 }
 
 document.addEventListener('DOMContentLoaded', () => {
+    dom.shutterEl = document.getElementById('lamellar-shutter');
+    dom.shutterGridOverlay = document.getElementById('shutter-pixel-grid-overlay');
     dom.pixelSurface = document.getElementById('webkit-pixel-surface');
     dom.stateLoading = document.getElementById('state-loading');
     dom.stateError = document.getElementById('state-error');
@@ -1722,6 +2069,8 @@ document.addEventListener('DOMContentLoaded', () => {
     dom.sessionMeta = document.getElementById('session-meta');
     dom.zipBtn = document.getElementById('zip-download-btn');
     dom.zipSize = document.getElementById('zip-size');
+    dom.zipWebBtn = document.getElementById('zip-web-download-btn');
+    dom.zipWebSize = document.getElementById('zip-web-size');
     dom.driveBtn = document.getElementById('drive-open-btn');
     dom.photoGrid = document.getElementById('photo-grid');
     dom.lightbox = document.getElementById('lightbox');
@@ -1737,6 +2086,7 @@ document.addEventListener('DOMContentLoaded', () => {
     dom.lbDlOriginal = document.getElementById('lb-dl-original');
     dom.lbDlWeb = document.getElementById('lb-dl-web');
 
+    renderXT4ShutterFrame(0);
     initHaptic();
     initKeyboardFocusMode();
     initSteamCards();
