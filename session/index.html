@@ -13,13 +13,13 @@
     <meta property="og:url" content="https://ratnejal.ru/session/">
     <meta property="og:title" content="фотографии со съёмки — ratnejal">
     <meta property="og:description" content="Просмотр и скачивание фотографий в полном качестве и для соцсетей.">
-    <meta property="og:image" content="https://ratnejal.ru/assets/og-cover.jpg">
+    <meta property="og:image" content="https://ratnejal.ru/assets/og-cover.jpg?v=2">
     <meta property="og:image:width" content="1200">
     <meta property="og:image:height" content="630">
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="фотографии со съёмки — ratnejal">
     <meta name="twitter:description" content="Просмотр и скачивание фотографий в полном качестве и для соцсетей.">
-    <meta name="twitter:image" content="https://ratnejal.ru/assets/og-cover.jpg">
+    <meta name="twitter:image" content="https://ratnejal.ru/assets/og-cover.jpg?v=2">
     <meta name="apple-mobile-web-app-title" content="ratnejal">
 
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'%3E%3Crect width='16' height='16' fill='%23FFFFFF'/%3E%3Cpath fill='%23111111' d='M1,1h4v1h-3v3h-1ZM11,1h4v4h-1v-3h-3ZM1,11h1v3h3v1h-4ZM14,11h1v4h-4v-1h3ZM5,4h6v1h-6ZM4,5h1v6h-1ZM11,5h1v6h-1ZM5,11h6v1h-6ZM7,7h2v2h-2Z'/%3E%3C/svg%3E">
@@ -32,8 +32,21 @@
     <link rel="preconnect" href="https://lh3.googleusercontent.com" crossorigin>
     <link rel="stylesheet" href="/assets/fonts/dotgothic16.css">
     <link rel="stylesheet" href="session.css">
+
+    <script>
+        (function() {
+            const ua = navigator.userAgent || '';
+            const isIOS = /iPhone|iPad|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+            const isGecko = !isIOS && /Firefox|LibreWolf|Gecko\//i.test(ua) && !/Chrome|Chromium|Edg|OPR/i.test(ua);
+            const isWebKit = isIOS || (/AppleWebKit/i.test(ua) && !/Chrome|CriOS|Chromium|Edg|OPR|Firefox/i.test(ua));
+            if (isGecko) document.documentElement.classList.add('is-gecko');
+            if (isWebKit) document.documentElement.classList.add('is-webkit');
+        })();
+    </script>
 </head>
 <body>
+    <canvas id="webkit-pixel-surface" aria-hidden="true"></canvas>
+
     <div id="session-app" class="session-shell">
         <nav class="top-nav" aria-label="Навигация">
             <a href="/" class="brand-link">ratnejal</a>
@@ -44,15 +57,17 @@
             <div class="loading-head">
                 <p class="loading-label">загрузка съёмки<span class="loading-dots" aria-hidden="true"></span></p>
             </div>
-            <div class="skeleton-grid" aria-hidden="true">
-                <div class="skeleton-card" style="aspect-ratio: 2 / 3;"></div>
-                <div class="skeleton-card" style="aspect-ratio: 3 / 2;"></div>
-                <div class="skeleton-card" style="aspect-ratio: 2 / 3;"></div>
-                <div class="skeleton-card" style="aspect-ratio: 2 / 3;"></div>
-                <div class="skeleton-card" style="aspect-ratio: 3 / 2;"></div>
-                <div class="skeleton-card" style="aspect-ratio: 2 / 3;"></div>
-                <div class="skeleton-card" style="aspect-ratio: 2 / 3;"></div>
-                <div class="skeleton-card" style="aspect-ratio: 3 / 2;"></div>
+            <div class="skeleton-rows" aria-hidden="true">
+                <div class="skeleton-row">
+                    <div class="skeleton-card" style="flex: 0.67 1 0%; aspect-ratio: 2 / 3;"></div>
+                    <div class="skeleton-card" style="flex: 1.5 1 0%; aspect-ratio: 3 / 2;"></div>
+                    <div class="skeleton-card" style="flex: 0.67 1 0%; aspect-ratio: 2 / 3;"></div>
+                </div>
+                <div class="skeleton-row">
+                    <div class="skeleton-card" style="flex: 0.67 1 0%; aspect-ratio: 2 / 3;"></div>
+                    <div class="skeleton-card" style="flex: 0.67 1 0%; aspect-ratio: 2 / 3;"></div>
+                    <div class="skeleton-card" style="flex: 1.5 1 0%; aspect-ratio: 3 / 2;"></div>
+                </div>
             </div>
         </section>
 

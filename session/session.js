@@ -4,11 +4,13 @@ const GOOGLE_API_KEY = 'AIzaSyCYA2FT0BULlMVFgfcALFaopPok1xRXvCI';
 const DRIVE_API_BASE = 'https://www.googleapis.com/drive/v3/files';
 const GRID_THUMB_WIDTH = 800;
 const LIGHTBOX_THUMB_WIDTH = 2048;
+const SNAPSHOT_SCALE = 0.5;
 
 const state = {
     folderId: '',
     folderName: '',
     photos: [],
+    cardEls: [],
     zipFile: null,
     activeDownloads: new Set(),
     lbOpen: false,
@@ -18,18 +20,28 @@ const state = {
     lbPanY: 0,
     lbLoadToken: 0,
     lbTriggerEl: null,
+    lastViewedCard: null,
     scrollLocked: false,
     loadedHiResUrls: new Set(),
-    loadingHiResUrls: new Set()
+    loadingHiResUrls: new Set(),
+    lastLayoutWidth: 0
 };
 
 const dom = {};
 const nameCollator = new Intl.Collator('ru', { numeric: true, sensitivity: 'base' });
 const ua = navigator.userAgent || '';
 const IS_IOS = /iPhone|iPad|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-const IS_WEBKIT = IS_IOS || (/AppleWebKit/i.test(ua) && !/Chrome|CriOS|Chromium|Edg|OPR|Firefox/i.test(ua));
+const IS_GECKO = document.documentElement.classList.contains('is-gecko');
+const IS_WEBKIT = document.documentElement.classList.contains('is-webkit') || IS_IOS;
+const prefersReducedMotion = () => Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+const isMobileViewport = () => window.innerWidth < 640;
 
 let hapticLabelEl = null;
+let sourceSnapshotCanvas = null;
+let lbPixelAnimRaf = null;
+let lbCurrentPixelProgress = 0;
+let lastAppliedLbPixelSize = -1;
+let hoveredTiltFrame = null;
 
 class DriveApiError extends Error {
     constructor(status, reason, message) {
@@ -240,12 +252,14 @@ function matchWebFiles(originals, webFiles) {
         }
 
         const dims = getPhotoDimensions(orig, matchedWeb);
+        const ratio = Math.max(0.5, Math.min(2.5, dims.w / dims.h));
         return {
             id: orig.id,
             name: orig.name,
             baseName: stripExtension(orig.name) || orig.name,
             size: Number(orig.size) || 0,
             dims,
+            ratio,
             gridThumbUrl: buildThumbUrl(orig, GRID_THUMB_WIDTH, matchedWeb),
             lightboxUrl: buildThumbUrl(orig, LIGHTBOX_THUMB_WIDTH, matchedWeb),
             webFile: matchedWeb
@@ -363,6 +377,580 @@ async function downloadDriveFile(fileId, fileName) {
     }
 }
 
+function drawImageObjectFitCover(ctx, img, x, y, w, h) {
+    const nw = img.naturalWidth || w;
+    const nh = img.naturalHeight || h;
+    if (!nw || !nh) return;
+    const scale = Math.max(w / nw, h / nh);
+    const sw = w / scale;
+    const sh = h / scale;
+    const sx = (nw - sw) * 0.5;
+    const sy = (nh - sh) * 0.5;
+    try {
+        ctx.drawImage(img, sx, sy, sw, sh, x, y, w, h);
+    } catch (_) {}
+}
+
+function drawWrappedCanvasText(ctx, text, x, y, maxWidth, lineHeight) {
+    const paragraphs = String(text || '').split('\n');
+    let curY = y;
+    for (let p = 0; p < paragraphs.length; p += 1) {
+        const lineStr = paragraphs[p].trim();
+        if (!lineStr) {
+            curY += lineHeight * 0.75;
+            continue;
+        }
+        const words = lineStr.split(/\s+/);
+        let line = '';
+        for (let n = 0; n < words.length; n += 1) {
+            const testLine = line ? `${line} ${words[n]}` : words[n];
+            if (ctx.measureText(testLine).width > maxWidth && n > 0) {
+                ctx.fillText(line, x, curY);
+                line = words[n];
+                curY += lineHeight;
+            } else {
+                line = testLine;
+            }
+        }
+        if (line) {
+            ctx.fillText(line, x, curY);
+            curY += lineHeight;
+        }
+    }
+}
+
+function captureViewportSnapshot() {
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const cw = Math.max(64, Math.round(vw * SNAPSHOT_SCALE));
+    const ch = Math.max(64, Math.round(vh * SNAPSHOT_SCALE));
+    if (!sourceSnapshotCanvas) {
+        sourceSnapshotCanvas = document.createElement('canvas');
+    }
+    sourceSnapshotCanvas.width = cw;
+    sourceSnapshotCanvas.height = ch;
+
+    const ctx = sourceSnapshotCanvas.getContext('2d', { alpha: false });
+    if (!ctx) return;
+    ctx.save();
+    ctx.scale(SNAPSHOT_SCALE, SNAPSHOT_SCALE);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(0, 0, vw, vh);
+    if ('letterSpacing' in ctx) {
+        ctx.letterSpacing = '0.02em';
+    }
+
+    const frames = dom.photoGrid ? dom.photoGrid.querySelectorAll('.photo-frame') : [];
+    frames.forEach((frame) => {
+        const r = frame.getBoundingClientRect();
+        if (r.bottom < -40 || r.top > vh + 40 || r.width <= 0 || r.height <= 0) return;
+
+        ctx.fillStyle = '#F4F4F2';
+        ctx.fillRect(r.left, r.top, r.width, r.height);
+
+        const img = frame.querySelector('img');
+        if (img && img.complete && img.naturalWidth > 0) {
+            drawImageObjectFitCover(ctx, img, r.left, r.top, r.width, r.height);
+        }
+
+        ctx.strokeStyle = 'rgba(17, 17, 17, 0.16)';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(r.left + 0.5, r.top + 0.5, r.width - 1, r.height - 1);
+    });
+
+    const buttons = dom.photoGrid ? dom.photoGrid.querySelectorAll('.dl-btn') : [];
+    buttons.forEach((btn) => {
+        const br = btn.getBoundingClientRect();
+        if (br.bottom < -20 || br.top > vh + 20 || br.width <= 0 || br.height <= 0) return;
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillRect(br.left, br.top, br.width, br.height);
+        ctx.strokeStyle = 'rgba(17, 17, 17, 0.22)';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(br.left + 0.5, br.top + 0.5, br.width - 1, br.height - 1);
+    });
+
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'top';
+
+    if (dom.sessionTitle) {
+        const tr = dom.sessionTitle.getBoundingClientRect();
+        if (tr.bottom > 0 && tr.top < vh) {
+            const tcs = window.getComputedStyle(dom.sessionTitle);
+            ctx.fillStyle = '#111111';
+            ctx.font = `${tcs.fontWeight} ${tcs.fontSize} ${tcs.fontFamily}`;
+            const lh = parseFloat(tcs.lineHeight) || (parseFloat(tcs.fontSize) * 1.25);
+            drawWrappedCanvasText(ctx, dom.sessionTitle.innerText, tr.left, tr.top, tr.width + 12, lh);
+        }
+    }
+
+    if (dom.sessionMeta) {
+        const mr = dom.sessionMeta.getBoundingClientRect();
+        if (mr.bottom > 0 && mr.top < vh) {
+            const mcs = window.getComputedStyle(dom.sessionMeta);
+            ctx.fillStyle = '#525252';
+            ctx.font = `${mcs.fontWeight} ${mcs.fontSize} ${mcs.fontFamily}`;
+            ctx.fillText(dom.sessionMeta.innerText.trim(), mr.left, mr.top);
+        }
+    }
+
+    [dom.zipBtn, dom.driveBtn].forEach((actionBtn) => {
+        if (!actionBtn || actionBtn.classList.contains('hidden')) return;
+        const ar = actionBtn.getBoundingClientRect();
+        if (ar.bottom < 0 || ar.top > vh || ar.width <= 0 || ar.height <= 0) return;
+        const isPrimary = actionBtn.classList.contains('btn-primary');
+        ctx.fillStyle = isPrimary ? '#111111' : '#FFFFFF';
+        ctx.fillRect(ar.left, ar.top, ar.width, ar.height);
+        ctx.strokeStyle = isPrimary ? '#111111' : 'rgba(17, 17, 17, 0.3)';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(ar.left + 0.5, ar.top + 0.5, ar.width - 1, ar.height - 1);
+    });
+
+    ctx.restore();
+}
+
+function renderPixelSurface(pixelSize, brightnessVal = 1) {
+    const surface = dom.pixelSurface;
+    if (!surface) return;
+
+    if (pixelSize <= 2) {
+        surface.classList.remove('active');
+        return;
+    }
+
+    if (!sourceSnapshotCanvas) {
+        captureViewportSnapshot();
+    }
+    if (!sourceSnapshotCanvas) return;
+
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const sw = Math.max(16, Math.round(vw / pixelSize));
+    const sh = Math.max(16, Math.round(vh / pixelSize));
+
+    if (surface.width !== sw || surface.height !== sh) {
+        surface.width = sw;
+        surface.height = sh;
+    }
+
+    const ctx = surface.getContext('2d', { alpha: false });
+    if (!ctx) return;
+    ctx.imageSmoothingEnabled = false;
+    ctx.mozImageSmoothingEnabled = false;
+    ctx.webkitImageSmoothingEnabled = false;
+    try {
+        ctx.drawImage(sourceSnapshotCanvas, 0, 0, sourceSnapshotCanvas.width, sourceSnapshotCanvas.height, 0, 0, sw, sh);
+    } catch (_) {}
+
+    if (brightnessVal < 0.99) {
+        ctx.fillStyle = `rgba(0, 0, 0, ${(1 - brightnessVal).toFixed(3)})`;
+        ctx.fillRect(0, 0, sw, sh);
+    }
+
+    surface.classList.add('active');
+}
+
+function hidePixelSurface() {
+    if (dom.pixelSurface) {
+        dom.pixelSurface.classList.remove('active');
+    }
+    sourceSnapshotCanvas = null;
+}
+
+function setLightboxPixelProgress(eased) {
+    lbCurrentPixelProgress = eased;
+
+    if (eased <= 0.02) {
+        lastAppliedLbPixelSize = -1;
+        hidePixelSurface();
+        return;
+    }
+
+    const brightVal = 1 - 0.28 * eased;
+    const rawSize = Math.max(2, Math.round(2 + 12 * eased));
+    const pixelSize = rawSize % 2 === 0 ? rawSize : rawSize + 1;
+
+    if (pixelSize !== lastAppliedLbPixelSize) {
+        lastAppliedLbPixelSize = pixelSize;
+        renderPixelSurface(pixelSize, brightVal);
+        if (dom.lightbox) {
+            dom.lightbox.style.setProperty('--lb-grid-size', `${pixelSize}px`);
+        }
+    }
+}
+
+function animateLightboxPixel(targetState, duration = 260, onDone) {
+    if (lbPixelAnimRaf) cancelAnimationFrame(lbPixelAnimRaf);
+
+    const startVal = lbCurrentPixelProgress;
+    const delta = targetState - startVal;
+    const startTime = performance.now();
+
+    function step(now) {
+        const t = Math.min((now - startTime) / duration, 1);
+        const eased = targetState > startVal
+            ? 1 - Math.pow(1 - t, 3)
+            : 1 - Math.pow(t, 3);
+        const current = targetState > startVal
+            ? startVal + delta * eased
+            : startVal * eased;
+
+        setLightboxPixelProgress(current);
+
+        if (t < 1) {
+            lbPixelAnimRaf = requestAnimationFrame(step);
+        } else {
+            setLightboxPixelProgress(targetState);
+            lbPixelAnimRaf = null;
+            if (onDone) onDone();
+        }
+    }
+    lbPixelAnimRaf = requestAnimationFrame(step);
+}
+
+function applyCardTilt(frame, clientX, clientY) {
+    const glare = frame.querySelector('.steam-glare');
+    const rect = frame._restRect || frame.getBoundingClientRect();
+    const x = clientX - rect.left;
+    const y = clientY - rect.top;
+
+    const centerX = rect.width / 2;
+    const centerY = rect.height / 2;
+    const maxTilt = window.innerWidth < 768 ? 7 : 12;
+    const rotateX = ((y - centerY) / Math.max(centerY, 1)) * -maxTilt;
+    const rotateY = ((x - centerX) / Math.max(centerX, 1)) * maxTilt;
+
+    frame.classList.add('tilt-active');
+    const card = frame.closest('.photo-card');
+    const row = frame.closest('.photo-row');
+    if (card) card.classList.add('has-tilt');
+    if (row) row.classList.add('has-tilt');
+
+    frame.style.transform = `perspective(1000px) rotateX(${rotateX.toFixed(2)}deg) rotateY(${rotateY.toFixed(2)}deg) scale3d(1.025, 1.025, 1.025) translateY(-3px)`;
+    if (!IS_WEBKIT && !IS_GECKO) {
+        frame.style.boxShadow = `${(-rotateY * 1.1).toFixed(1)}px ${(rotateX * 1.1 + 14).toFixed(1)}px 28px rgba(0,0,0,0.14)`;
+    }
+
+    if (glare) {
+        const percentX = (x / Math.max(rect.width, 1)) * 100;
+        const percentY = (y / Math.max(rect.height, 1)) * 100;
+        const glareAlpha = (IS_GECKO || IS_WEBKIT) ? 0.34 : 0.55;
+        glare.style.opacity = '1';
+        glare.style.background = `radial-gradient(circle at ${percentX.toFixed(1)}% ${percentY.toFixed(1)}%, rgba(255,255,255,${glareAlpha}) 0%, rgba(255,255,255,0) 65%)`;
+    }
+}
+
+function resetCardTilt(frame) {
+    if (!frame) return;
+    const glare = frame.querySelector('.steam-glare');
+    frame.classList.remove('tilt-active');
+    frame.style.transform = '';
+    frame.style.boxShadow = '';
+    const card = frame.closest('.photo-card');
+    const row = frame.closest('.photo-row');
+    if (card) card.classList.remove('has-tilt');
+    if (row) row.classList.remove('has-tilt');
+    if (glare) {
+        glare.style.opacity = '0';
+    }
+}
+
+function initSteamCards() {
+    let mouseMoveRaf = null;
+    let pendingX = 0;
+    let pendingY = 0;
+    const isTouchOnly = Boolean(window.matchMedia && window.matchMedia('(hover: none)').matches);
+
+    const inside = (r, x, y, margin) =>
+        r && r.width > 0 && r.height > 0 &&
+        x >= r.left - margin && x <= r.right + margin &&
+        y >= r.top - margin && y <= r.bottom + margin;
+
+    window.addEventListener('mouseover', (e) => {
+        if (state.lbOpen || isMobileViewport() || isTouchOnly || prefersReducedMotion()) return;
+        const candidate = e.target.closest('.photo-frame.steam-card');
+        if (!candidate || candidate === hoveredTiltFrame) return;
+
+        if (hoveredTiltFrame && hoveredTiltFrame !== candidate) {
+            resetCardTilt(hoveredTiltFrame);
+        }
+        candidate._restRect = candidate.getBoundingClientRect();
+        hoveredTiltFrame = candidate;
+    }, { passive: true });
+
+    window.addEventListener('mousemove', (e) => {
+        if (state.lbOpen || isMobileViewport() || isTouchOnly || prefersReducedMotion()) {
+            if (hoveredTiltFrame) {
+                resetCardTilt(hoveredTiltFrame);
+                hoveredTiltFrame = null;
+            }
+            return;
+        }
+        if (!hoveredTiltFrame) return;
+        pendingX = e.clientX;
+        pendingY = e.clientY;
+        if (mouseMoveRaf) return;
+
+        mouseMoveRaf = requestAnimationFrame(() => {
+            mouseMoveRaf = null;
+            if (!hoveredTiltFrame || !document.body.contains(hoveredTiltFrame)) {
+                hoveredTiltFrame = null;
+                return;
+            }
+            const r = hoveredTiltFrame._restRect;
+            if (r && inside(r, pendingX, pendingY, 22)) {
+                applyCardTilt(hoveredTiltFrame, pendingX, pendingY);
+            } else {
+                resetCardTilt(hoveredTiltFrame);
+                hoveredTiltFrame = null;
+            }
+        });
+    }, { passive: true });
+
+    const clearTilt = () => {
+        if (hoveredTiltFrame) {
+            resetCardTilt(hoveredTiltFrame);
+            hoveredTiltFrame = null;
+        }
+    };
+
+    window.addEventListener('scroll', clearTilt, { passive: true });
+    window.addEventListener('resize', clearTilt, { passive: true });
+}
+
+function computeJustifiedRows(photos, containerWidth) {
+    const mobile = containerWidth < 640;
+    if (mobile) {
+        const gap = 12;
+        const rows = [];
+        let pendingPortrait = null;
+
+        const flushPendingPortrait = () => {
+            if (!pendingPortrait) return;
+            const r = pendingPortrait.photo.ratio;
+            const h = containerWidth / r;
+            rows.push({
+                items: [pendingPortrait],
+                sumRatio: r,
+                rowHeight: h,
+                isLastIncomplete: false,
+                gap
+            });
+            pendingPortrait = null;
+        };
+
+        photos.forEach((photo, index) => {
+            const entry = { photo, index };
+            const isLandscape = photo.ratio >= 1.15;
+            if (isLandscape) {
+                flushPendingPortrait();
+                rows.push({
+                    items: [entry],
+                    sumRatio: photo.ratio,
+                    rowHeight: containerWidth / photo.ratio,
+                    isLastIncomplete: false,
+                    gap
+                });
+            } else if (!pendingPortrait) {
+                pendingPortrait = entry;
+            } else {
+                const sumRatio = pendingPortrait.photo.ratio + photo.ratio;
+                const rowHeight = (containerWidth - gap) / sumRatio;
+                rows.push({
+                    items: [pendingPortrait, entry],
+                    sumRatio,
+                    rowHeight,
+                    isLastIncomplete: false,
+                    gap
+                });
+                pendingPortrait = null;
+            }
+        });
+
+        flushPendingPortrait();
+        return rows;
+    }
+
+    const gap = containerWidth >= 1320 ? 28 : (containerWidth >= 960 ? 24 : 20);
+    const targetH = containerWidth >= 1240 ? 390 : (containerWidth >= 900 ? 340 : 290);
+    const maxPerRow = containerWidth >= 1240 ? 5 : (containerWidth >= 900 ? 4 : 3);
+    const minCardW = 195;
+
+    const rows = [];
+    let current = [];
+    let sumRatio = 0;
+    let minRatio = Infinity;
+
+    for (let i = 0; i < photos.length; i += 1) {
+        const photo = photos[i];
+        const entry = { photo, index: i };
+
+        if (!current.length) {
+            current.push(entry);
+            sumRatio = photo.ratio;
+            minRatio = photo.ratio;
+            continue;
+        }
+
+        const nextLen = current.length + 1;
+        const nextSum = sumRatio + photo.ratio;
+        const nextMinRatio = Math.min(minRatio, photo.ratio);
+
+        const curH = (containerWidth - (current.length - 1) * gap) / sumRatio;
+        const nextH = (containerWidth - (nextLen - 1) * gap) / nextSum;
+
+        const nextTooNarrow = nextH * nextMinRatio < minCardW;
+        const exceedsMax = nextLen > maxPerRow;
+        const curCloseEnough = curH <= targetH * 1.14 && Math.abs(curH - targetH) <= Math.abs(nextH - targetH);
+
+        if (exceedsMax || nextTooNarrow || curCloseEnough) {
+            rows.push({
+                items: current,
+                sumRatio,
+                rowHeight: curH,
+                isLastIncomplete: false,
+                gap
+            });
+            current = [entry];
+            sumRatio = photo.ratio;
+            minRatio = photo.ratio;
+        } else {
+            current.push(entry);
+            sumRatio = nextSum;
+            minRatio = nextMinRatio;
+        }
+    }
+
+    if (current.length) {
+        const naturalH = (containerWidth - (current.length - 1) * gap) / sumRatio;
+        const isLastIncomplete = naturalH > targetH * 1.24;
+        rows.push({
+            items: current,
+            sumRatio,
+            rowHeight: isLastIncomplete ? targetH : naturalH,
+            isLastIncomplete,
+            gap
+        });
+    }
+
+    return rows;
+}
+
+function createPhotoCardElement(photo, index) {
+    const card = document.createElement('article');
+    card.className = 'photo-card';
+    card.setAttribute('role', 'listitem');
+    card.dataset.index = String(index);
+
+    const frame = document.createElement('div');
+    frame.className = 'photo-frame steam-card';
+    frame.setAttribute('role', 'button');
+    frame.setAttribute('tabindex', '0');
+    frame.setAttribute('aria-label', `Открыть ${photo.name}`);
+    frame.style.aspectRatio = `${photo.dims.w} / ${photo.dims.h}`;
+
+    const img = document.createElement('img');
+    img.className = 'photo-img';
+    img.loading = index < 8 ? 'eager' : 'lazy';
+    img.decoding = 'async';
+    img.referrerPolicy = 'no-referrer';
+    img.draggable = false;
+    img.alt = photo.baseName;
+
+    const markLoaded = () => {
+        img.classList.add('is-loaded');
+    };
+    img.addEventListener('load', markLoaded, { once: true });
+    img.addEventListener('error', markLoaded, { once: true });
+    img.src = photo.gridThumbUrl;
+    if (img.complete && img.naturalWidth > 0) {
+        markLoaded();
+    }
+
+    const glare = document.createElement('div');
+    glare.className = 'steam-glare';
+
+    frame.appendChild(img);
+    frame.appendChild(glare);
+
+    const bar = document.createElement('div');
+    bar.className = 'photo-bar';
+
+    const nameEl = document.createElement('span');
+    nameEl.className = 'photo-name';
+    nameEl.textContent = photo.baseName;
+    nameEl.title = photo.name;
+
+    const dlGroup = document.createElement('div');
+    dlGroup.className = 'photo-dl-group';
+
+    const origBtn = document.createElement('button');
+    origBtn.type = 'button';
+    origBtn.className = 'dl-btn dl-btn-original';
+    origBtn.dataset.dlKind = 'original';
+    origBtn.dataset.fileId = photo.id;
+    origBtn.dataset.fileName = photo.name;
+    origBtn.dataset.idleLabel = '↓ оригинал';
+    origBtn.textContent = '↓ оригинал';
+    origBtn.setAttribute('aria-label', `Скачать оригинал ${photo.name}`);
+    dlGroup.appendChild(origBtn);
+
+    if (photo.webFile) {
+        const webBtn = document.createElement('button');
+        webBtn.type = 'button';
+        webBtn.className = 'dl-btn dl-btn-web';
+        webBtn.dataset.dlKind = 'web';
+        webBtn.dataset.fileId = photo.webFile.id;
+        webBtn.dataset.fileName = photo.webFile.name;
+        webBtn.dataset.idleLabel = '↓ для соцсетей';
+        webBtn.textContent = '↓ для соцсетей';
+        webBtn.setAttribute('aria-label', `Скачать для соцсетей ${photo.webFile.name}`);
+        dlGroup.appendChild(webBtn);
+    }
+
+    bar.appendChild(nameEl);
+    bar.appendChild(dlGroup);
+    card.appendChild(frame);
+    card.appendChild(bar);
+    return card;
+}
+
+function layoutPhotoRows(force = false) {
+    if (!state.photos.length || !state.cardEls.length) return;
+    const width = dom.photoGrid.clientWidth || Math.min(1528, window.innerWidth - 32);
+    if (!force && state.lastLayoutWidth && Math.abs(width - state.lastLayoutWidth) < 24) {
+        return;
+    }
+    state.lastLayoutWidth = width;
+
+    const rows = computeJustifiedRows(state.photos, width);
+    const fragment = document.createDocumentFragment();
+
+    rows.forEach((row) => {
+        const rowEl = document.createElement('div');
+        rowEl.className = 'photo-row';
+        if (row.isLastIncomplete) {
+            const maxW = Math.round(row.rowHeight * row.sumRatio + (row.items.length - 1) * row.gap);
+            rowEl.style.maxWidth = `${Math.min(width, maxW)}px`;
+        }
+        const intrinsicH = Math.max(180, Math.round(row.rowHeight + 66));
+        rowEl.style.containIntrinsicBlockSize = `auto ${intrinsicH}px`;
+
+        row.items.forEach(({ photo, index }) => {
+            const card = state.cardEls[index];
+            const cardW = row.rowHeight * photo.ratio;
+            card.style.flex = `${photo.ratio.toFixed(4)} 1 0%`;
+            card.classList.toggle('is-narrow-bar', cardW < 196);
+            card.classList.toggle('is-compact-bar', cardW >= 196 && cardW < 252);
+            rowEl.appendChild(card);
+        });
+
+        fragment.appendChild(rowEl);
+    });
+
+    dom.photoGrid.innerHTML = '';
+    dom.photoGrid.appendChild(fragment);
+}
+
 function renderGallery() {
     const title = state.folderName || 'съёмка';
     document.title = `${title} — ratnejal`;
@@ -391,86 +979,11 @@ function renderGallery() {
     dom.driveBtn.href = buildDriveFolderUrl(state.folderId);
     dom.driveBtn.classList.remove('hidden');
 
-    dom.photoGrid.innerHTML = '';
-    const fragment = document.createDocumentFragment();
+    state.cardEls = state.photos.map((photo, index) => createPhotoCardElement(photo, index));
+    state.lastLayoutWidth = 0;
 
-    state.photos.forEach((photo, index) => {
-        const card = document.createElement('article');
-        card.className = 'photo-card';
-        card.setAttribute('role', 'listitem');
-        card.dataset.index = String(index);
-
-        const frame = document.createElement('div');
-        frame.className = 'photo-frame';
-        frame.setAttribute('role', 'button');
-        frame.setAttribute('tabindex', '0');
-        frame.setAttribute('aria-label', `Открыть ${photo.name}`);
-        frame.style.aspectRatio = `${photo.dims.w} / ${photo.dims.h}`;
-
-        const img = document.createElement('img');
-        img.className = 'photo-img';
-        img.loading = index < 8 ? 'eager' : 'lazy';
-        img.decoding = 'async';
-        img.referrerPolicy = 'no-referrer';
-        img.draggable = false;
-        img.alt = photo.baseName;
-
-        const markLoaded = () => {
-            img.classList.add('is-loaded');
-        };
-        img.addEventListener('load', markLoaded, { once: true });
-        img.addEventListener('error', markLoaded, { once: true });
-        img.src = photo.gridThumbUrl;
-        if (img.complete && img.naturalWidth > 0) {
-            markLoaded();
-        }
-
-        frame.appendChild(img);
-
-        const bar = document.createElement('div');
-        bar.className = 'photo-bar';
-
-        const nameEl = document.createElement('span');
-        nameEl.className = 'photo-name';
-        nameEl.textContent = photo.baseName;
-        nameEl.title = photo.name;
-
-        const dlGroup = document.createElement('div');
-        dlGroup.className = 'photo-dl-group';
-
-        const origBtn = document.createElement('button');
-        origBtn.type = 'button';
-        origBtn.className = 'dl-btn dl-btn-original';
-        origBtn.dataset.dlKind = 'original';
-        origBtn.dataset.fileId = photo.id;
-        origBtn.dataset.fileName = photo.name;
-        origBtn.dataset.idleLabel = '↓ оригинал';
-        origBtn.textContent = '↓ оригинал';
-        origBtn.setAttribute('aria-label', `Скачать оригинал ${photo.name}`);
-        dlGroup.appendChild(origBtn);
-
-        if (photo.webFile) {
-            const webBtn = document.createElement('button');
-            webBtn.type = 'button';
-            webBtn.className = 'dl-btn dl-btn-web';
-            webBtn.dataset.dlKind = 'web';
-            webBtn.dataset.fileId = photo.webFile.id;
-            webBtn.dataset.fileName = photo.webFile.name;
-            webBtn.dataset.idleLabel = '↓ для соцсетей';
-            webBtn.textContent = '↓ для соцсетей';
-            webBtn.setAttribute('aria-label', `Скачать для соцсетей ${photo.webFile.name}`);
-            dlGroup.appendChild(webBtn);
-        }
-
-        bar.appendChild(nameEl);
-        bar.appendChild(dlGroup);
-        card.appendChild(frame);
-        card.appendChild(bar);
-        fragment.appendChild(card);
-    });
-
-    dom.photoGrid.appendChild(fragment);
     setVisibleState('gallery');
+    layoutPhotoRows(true);
 }
 
 function lockBodyScroll() {
@@ -488,6 +1001,31 @@ function unlockBodyScroll() {
     document.body.classList.remove('lb-open');
     document.body.style.paddingRight = '';
     state.scrollLocked = false;
+}
+
+function scrollCardToCenter(cardEl) {
+    if (!cardEl || !document.body.contains(cardEl)) return;
+    const wasLocked = state.scrollLocked;
+    if (wasLocked) {
+        document.body.classList.remove('lb-open');
+    }
+    const rect = cardEl.getBoundingClientRect();
+    const targetY = Math.max(0, window.scrollY + rect.top - (window.innerHeight - rect.height) / 2);
+    window.scrollTo(0, targetY);
+    if (wasLocked) {
+        document.body.classList.add('lb-open');
+    }
+}
+
+function centerCardInViewport(cardEl) {
+    if (!cardEl) return;
+    scrollCardToCenter(cardEl);
+    if (state.lbOpen && !prefersReducedMotion()) {
+        captureViewportSnapshot();
+        const rawSize = Math.max(2, Math.round(2 + 12 * lbCurrentPixelProgress));
+        const pixelSize = rawSize % 2 === 0 ? rawSize : rawSize + 1;
+        renderPixelSurface(pixelSize, 1 - 0.28 * lbCurrentPixelProgress);
+    }
 }
 
 function clampLightboxPan() {
@@ -540,10 +1078,12 @@ function preloadLightboxImage(photo) {
     img.src = url;
 }
 
-function updateLightboxSlide() {
+function updateLightboxSlide(shouldScrollPage = false) {
     if (!state.photos.length) return;
     const photo = state.photos[state.lbIndex];
     if (!photo) return;
+    const activeCard = state.cardEls[state.lbIndex] || null;
+    state.lastViewedCard = activeCard;
 
     resetLightboxZoom(true);
 
@@ -612,19 +1152,32 @@ function updateLightboxSlide() {
         preloadLightboxImage(nextPhoto);
         preloadLightboxImage(prevPhoto);
     }
+
+    if (shouldScrollPage && activeCard) {
+        centerCardInViewport(activeCard);
+    }
 }
 
 function openLightbox(index, triggerEl) {
     if (!state.photos.length) return;
-    triggerHaptic(10);
+    triggerHaptic(12);
+
+    if (hoveredTiltFrame) {
+        resetCardTilt(hoveredTiltFrame);
+        hoveredTiltFrame = null;
+    }
 
     state.lbTriggerEl = triggerEl || null;
     state.lbIndex = ((index % state.photos.length) + state.photos.length) % state.photos.length;
     state.lbOpen = true;
 
+    if (!prefersReducedMotion()) {
+        captureViewportSnapshot();
+    }
+
     lockBodyScroll();
     resetLightboxZoom(false);
-    updateLightboxSlide();
+    updateLightboxSlide(false);
 
     try {
         history.pushState({ sessionLightbox: true }, '', window.location.href);
@@ -632,6 +1185,10 @@ function openLightbox(index, triggerEl) {
 
     dom.lightbox.classList.add('active');
     dom.lightbox.setAttribute('aria-hidden', 'false');
+
+    if (!prefersReducedMotion()) {
+        animateLightboxPixel(1, 270);
+    }
 
     if (document.documentElement.classList.contains('keyboard-nav')) {
         requestAnimationFrame(() => dom.lbClose.focus({ preventScroll: true }));
@@ -642,14 +1199,14 @@ function openLightbox(index, triggerEl) {
 
 function stepLightbox(delta) {
     if (!state.lbOpen || state.photos.length <= 1) return;
-    triggerHaptic(8);
+    triggerHaptic(7);
     state.lbIndex = (state.lbIndex + delta + state.photos.length) % state.photos.length;
-    updateLightboxSlide();
+    updateLightboxSlide(true);
 }
 
 function closeLightbox(fromHistory = false) {
     if (!state.lbOpen) return;
-    triggerHaptic(8);
+    triggerHaptic(7);
 
     state.lbOpen = false;
     state.lbLoadToken += 1;
@@ -664,13 +1221,36 @@ function closeLightbox(fromHistory = false) {
 
     dom.lightbox.classList.remove('active');
     dom.lightbox.setAttribute('aria-hidden', 'true');
-    unlockBodyScroll();
 
-    const trigger = state.lbTriggerEl;
-    state.lbTriggerEl = null;
-    if (trigger && document.body.contains(trigger) && document.documentElement.classList.contains('keyboard-nav')) {
-        trigger.focus({ preventScroll: true });
+    const targetCard = state.lastViewedCard || (state.lbTriggerEl && state.lbTriggerEl.closest('.photo-card'));
+    if (targetCard && document.body.contains(targetCard)) {
+        scrollCardToCenter(targetCard);
     }
+
+    const finishClose = () => {
+        if (state.lbOpen) return;
+        unlockBodyScroll();
+        if (targetCard && document.body.contains(targetCard)) {
+            scrollCardToCenter(targetCard);
+            if (document.documentElement.classList.contains('keyboard-nav')) {
+                const focusTarget = targetCard.querySelector('.photo-frame') || targetCard;
+                focusTarget.focus({ preventScroll: true });
+            }
+        }
+        if (!document.documentElement.classList.contains('keyboard-nav') && document.activeElement && typeof document.activeElement.blur === 'function') {
+            document.activeElement.blur();
+        }
+        state.lbTriggerEl = null;
+        state.lastViewedCard = null;
+    };
+
+    if (prefersReducedMotion()) {
+        hidePixelSurface();
+        finishClose();
+        return;
+    }
+
+    animateLightboxPixel(0, 240, finishClose);
 }
 
 function bindLightboxInteractions() {
@@ -929,10 +1509,16 @@ function bindLightboxInteractions() {
         }
     });
 
+    let resizeTimer = null;
     window.addEventListener('resize', () => {
         if (state.lbOpen && state.lbScale > 1.02) {
             applyLightboxTransform(false);
         }
+        if (resizeTimer) window.clearTimeout(resizeTimer);
+        resizeTimer = window.setTimeout(() => {
+            resizeTimer = null;
+            layoutPhotoRows(false);
+        }, 110);
     }, { passive: true });
 }
 
@@ -945,7 +1531,10 @@ function bindGridInteractions() {
             return;
         }
 
-        const frame = e.target.closest('.photo-frame');
+        let frame = e.target.closest('.photo-frame');
+        if (!frame && hoveredTiltFrame && dom.photoGrid.contains(hoveredTiltFrame)) {
+            frame = hoveredTiltFrame;
+        }
         if (frame) {
             const card = frame.closest('.photo-card');
             if (card) {
@@ -1120,6 +1709,7 @@ async function loadSession() {
 }
 
 document.addEventListener('DOMContentLoaded', () => {
+    dom.pixelSurface = document.getElementById('webkit-pixel-surface');
     dom.stateLoading = document.getElementById('state-loading');
     dom.stateError = document.getElementById('state-error');
     dom.stateGallery = document.getElementById('state-gallery');
@@ -1149,6 +1739,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     initHaptic();
     initKeyboardFocusMode();
+    initSteamCards();
     bindGridInteractions();
     bindLightboxInteractions();
     loadSession();

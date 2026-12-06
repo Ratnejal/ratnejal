@@ -14,13 +14,13 @@
     <meta property="og:title" content="ratnejal">
     <meta property="og:site_name" content="ratnejal">
     <meta property="og:description" content="Портретная съёмка, кампейны, психологический портрет и репортажная фотография.">
-    <meta property="og:image" content="https://ratnejal.ru/assets/og-cover.jpg">
+    <meta property="og:image" content="https://ratnejal.ru/assets/og-cover.jpg?v=2">
     <meta property="og:image:width" content="1200">
     <meta property="og:image:height" content="630">
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="ratnejal">
     <meta name="twitter:description" content="Портретная съёмка, кампейны, психологический портрет и репортажная фотография.">
-    <meta name="twitter:image" content="https://ratnejal.ru/assets/og-cover.jpg">
+    <meta name="twitter:image" content="https://ratnejal.ru/assets/og-cover.jpg?v=2">
     <meta name="apple-mobile-web-app-title" content="ratnejal">
 
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'%3E%3Crect width='16' height='16' fill='%23FFFFFF'/%3E%3Cpath fill='%23111111' d='M1,1h4v1h-3v3h-1ZM11,1h4v4h-1v-3h-3ZM1,11h1v3h3v1h-4ZM14,11h1v4h-4v-1h3ZM5,4h6v1h-6ZM4,5h1v6h-1ZM11,5h1v6h-1ZM5,11h6v1h-6ZM7,7h2v2h-2Z'/%3E%3C/svg%3E">
@@ -328,13 +328,13 @@
                 width: 100%;
                 height: auto;
                 justify-content: flex-start !important;
-                padding: max(5.2dvh, 2.1rem) 1.5rem 0 1.5rem !important;
+                padding: max(8.2dvh, 3.1rem) 1.5rem 0 1.5rem !important;
             }
 
             .hero-title-mobile {
-                font-size: clamp(1.2rem, 5.3vw, 1.65rem) !important;
-                line-height: 1.34 !important;
-                margin-bottom: clamp(1.2rem, 3.1dvh, 2.1rem) !important;
+                font-size: clamp(1.38rem, 6vw, 1.88rem) !important;
+                line-height: 1.32 !important;
+                margin-bottom: clamp(1.5rem, 3.8dvh, 2.5rem) !important;
             }
 
             .hero-title-mobile span.hero-title-break {
@@ -342,8 +342,8 @@
             }
 
             .hero-sub-mobile {
-                font-size: clamp(0.95rem, 3.8vw, 1.08rem) !important;
-                margin-bottom: clamp(0.65rem, 1.6dvh, 1rem) !important;
+                font-size: clamp(1.04rem, 4.2vw, 1.2rem) !important;
+                margin-bottom: clamp(0.85rem, 2dvh, 1.25rem) !important;
                 padding-left: 0;
             }
 
@@ -357,17 +357,17 @@
             #card-portraits,
             #card-reportage {
                 width: 100% !important;
-                height: clamp(92px, 13.5dvh, 126px) !important;
+                height: clamp(118px, 17.5dvh, 158px) !important;
                 margin-left: 0 !important;
             }
 
             #card-reportage {
-                margin-top: 1.15rem !important;
+                margin-top: clamp(2.15rem, 4.8dvh, 3.25rem) !important;
             }
 
             .hero-photo-col {
                 width: auto !important;
-                height: clamp(290px, 47.5dvh, 435px) !important;
+                height: clamp(275px, 45dvh, 415px) !important;
             }
 
             #hero-me-transform-box {
@@ -381,21 +381,21 @@
 
         @media (max-width: 639px) and (max-height: 680px) {
             .hero-content-col {
-                padding-top: 1.5rem !important;
+                padding-top: 2.2rem !important;
             }
             .hero-title-mobile {
-                font-size: 1.24rem !important;
-                margin-bottom: 1rem !important;
+                font-size: 1.36rem !important;
+                margin-bottom: 1.25rem !important;
             }
             #card-portraits,
             #card-reportage {
-                height: 86px !important;
+                height: 106px !important;
             }
             #card-reportage {
-                margin-top: 0.75rem !important;
+                margin-top: 1.85rem !important;
             }
             .hero-photo-col {
-                height: 45dvh !important;
+                height: 43dvh !important;
             }
             #hero-me-transform-box {
                 transform: translate3d(-26%, 0%, 0) scale(1);
@@ -2170,31 +2170,6 @@
             window.addEventListener('scroll', onViewportScrollOrResize, { passive: true });
             window.remeasureTiltRects = onViewportScrollOrResize;
             window.getCurrentHoveredCard = () => hoveredCard;
-
-            document.addEventListener('touchstart', (e) => {
-                if (isEditMode) return;
-                const card = e.target.closest('.steam-card');
-                if (!card || card.classList.contains('sortable-photo-item')) return;
-                if (e.touches[0]) {
-                    card.classList.add('touch-lens-active');
-                    card._restRect = card.getBoundingClientRect();
-                    applyCardTiltAndLens(card, e.touches[0].clientX, e.touches[0].clientY);
-                }
-            }, { passive: true });
-
-            document.addEventListener('touchmove', (e) => {
-                if (isEditMode) return;
-                const card = e.target.closest('.steam-card');
-                if (!card || card.classList.contains('sortable-photo-item')) return;
-                if (e.touches[0]) {
-                    applyCardTiltAndLens(card, e.touches[0].clientX, e.touches[0].clientY);
-                }
-            }, { passive: true });
-
-            document.addEventListener('touchend', (e) => {
-                const card = e.target.closest('.steam-card');
-                if (card) resetCardTilt(card);
-            }, { passive: true });
         }
 
         let mobileLightboxOpen = false;
