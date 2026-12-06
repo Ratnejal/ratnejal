@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover">
+    <meta name="robots" content="noindex, nofollow">
+    <title>съёмка — ratnejal</title>
+    <meta name="description" content="Просмотр и скачивание фотографий со съёмки в оригинальном качестве и версии для соцсетей.">
+
+    <meta property="og:type" content="website">
+    <meta property="og:locale" content="ru_RU">
+    <meta property="og:site_name" content="ratnejal">
+    <meta property="og:url" content="https://ratnejal.ru/session/">
+    <meta property="og:title" content="фотографии со съёмки — ratnejal">
+    <meta property="og:description" content="Просмотр и скачивание фотографий в полном качестве и для соцсетей.">
+    <meta property="og:image" content="https://ratnejal.ru/assets/og-cover.jpg">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="фотографии со съёмки — ratnejal">
+    <meta name="twitter:description" content="Просмотр и скачивание фотографий в полном качестве и для соцсетей.">
+    <meta name="twitter:image" content="https://ratnejal.ru/assets/og-cover.jpg">
+    <meta name="apple-mobile-web-app-title" content="ratnejal">
+
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'%3E%3Crect width='16' height='16' fill='%23FFFFFF'/%3E%3Cpath fill='%23111111' d='M1,1h4v1h-3v3h-1ZM11,1h4v4h-1v-3h-3ZM1,11h1v3h3v1h-4ZM14,11h1v4h-4v-1h3ZM5,4h6v1h-6ZM4,5h1v6h-1ZM11,5h1v6h-1ZM5,11h6v1h-6ZM7,7h2v2h-2Z'/%3E%3C/svg%3E">
+    <link rel="icon" href="/favicon.ico" sizes="any">
+    <link rel="icon" type="image/png" sizes="32x32" href="/assets/icons/favicon-32x32.png">
+    <link rel="icon" type="image/png" sizes="192x192" href="/assets/icons/icon-192.png">
+    <link rel="apple-touch-icon" sizes="180x180" href="/assets/icons/apple-touch-icon.png">
+
+    <link rel="preconnect" href="https://www.googleapis.com" crossorigin>
+    <link rel="preconnect" href="https://lh3.googleusercontent.com" crossorigin>
+    <link rel="stylesheet" href="/assets/fonts/dotgothic16.css">
+    <link rel="stylesheet" href="session.css">
+</head>
+<body>
+    <div id="session-app" class="session-shell">
+        <nav class="top-nav" aria-label="Навигация">
+            <a href="/" class="brand-link">ratnejal</a>
+            <span id="nav-count" class="nav-count" aria-live="polite"></span>
+        </nav>
+
+        <section id="state-loading" class="state-loading" aria-live="polite" aria-busy="true">
+            <div class="loading-head">
+                <p class="loading-label">загрузка съёмки<span class="loading-dots" aria-hidden="true"></span></p>
+            </div>
+            <div class="skeleton-grid" aria-hidden="true">
+                <div class="skeleton-card" style="aspect-ratio: 2 / 3;"></div>
+                <div class="skeleton-card" style="aspect-ratio: 3 / 2;"></div>
+                <div class="skeleton-card" style="aspect-ratio: 2 / 3;"></div>
+                <div class="skeleton-card" style="aspect-ratio: 2 / 3;"></div>
+                <div class="skeleton-card" style="aspect-ratio: 3 / 2;"></div>
+                <div class="skeleton-card" style="aspect-ratio: 2 / 3;"></div>
+                <div class="skeleton-card" style="aspect-ratio: 2 / 3;"></div>
+                <div class="skeleton-card" style="aspect-ratio: 3 / 2;"></div>
+            </div>
+        </section>
+
+        <section id="state-error" class="state-error hidden" role="alert">
+            <div class="error-box">
+                <p id="error-code" class="error-code"></p>
+                <h1 id="error-title" class="error-title"></h1>
+                <p id="error-desc" class="error-desc"></p>
+                <div id="error-actions" class="error-actions"></div>
+            </div>
+        </section>
+
+        <main id="state-gallery" class="session-main hidden">
+            <header class="session-header">
+                <div class="session-heading">
+                    <p class="session-kicker">материалы съёмки</p>
+                    <h1 id="session-title" class="session-title"></h1>
+                    <p id="session-meta" class="session-meta"></p>
+                </div>
+                <div class="session-actions">
+                    <a id="zip-download-btn" class="btn btn-primary hidden" href="#" target="_blank" rel="noopener noreferrer">
+                        <span class="btn-label">скачать всё архивом (zip)</span>
+                        <span id="zip-size" class="btn-meta"></span>
+                    </a>
+                    <a id="drive-open-btn" class="btn btn-secondary hidden" href="#" target="_blank" rel="noopener noreferrer">
+                        открыть в google диске →
+                    </a>
+                </div>
+            </header>
+
+            <div id="photo-grid" class="photo-grid" role="list"></div>
+
+            <footer class="session-footer">
+                <span>© женя (ratnejal), 2026</span>
+                <div class="footer-links">
+                    <a href="https://t.me/ratnejal" target="_blank" rel="noopener noreferrer" class="footer-link">telegram @ratnejal</a>
+                    <a href="/" class="footer-link">портфолио</a>
+                </div>
+            </footer>
+        </main>
+    </div>
+
+    <div id="lightbox" class="lightbox" role="dialog" aria-modal="true" aria-label="Просмотр фотографии" aria-hidden="true">
+        <div class="lb-topbar">
+            <div class="lb-file-meta">
+                <span id="lb-filename" class="lb-filename"></span>
+                <span id="lb-filesize" class="lb-filesize"></span>
+            </div>
+            <button id="lb-close" type="button" class="lb-btn lb-close-btn">✕ закрыть</button>
+        </div>
+
+        <div id="lb-stage" class="lb-stage">
+            <img id="lb-img" class="lb-img" src="" alt="" decoding="async" referrerpolicy="no-referrer" draggable="false">
+            <div id="lb-loader" class="lb-loader" aria-hidden="true"></div>
+        </div>
+
+        <div class="lb-bottombar">
+            <div class="lb-downloads">
+                <button id="lb-dl-original" type="button" class="lb-btn lb-dl-btn lb-dl-primary">↓ оригинал</button>
+                <button id="lb-dl-web" type="button" class="lb-btn lb-dl-btn hidden">↓ для соцсетей</button>
+            </div>
+            <div class="lb-nav">
+                <button id="lb-prev" type="button" class="lb-btn lb-nav-btn" aria-label="Предыдущая фотография">←</button>
+                <span id="lb-counter" class="lb-counter">1 / 1</span>
+                <button id="lb-next" type="button" class="lb-btn lb-nav-btn" aria-label="Следующая фотография">→</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="session.js" defer></script>
+</body>
+</html>
