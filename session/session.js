@@ -1242,12 +1242,15 @@ function layoutPhotoRows(force = false) {
             rowEl.style.maxWidth = `${Math.min(width, maxW)}px`;
         }
 
+        const mobile = width < 640;
+        const narrowLimit = mobile ? 196 : 236;
+        const compactLimit = mobile ? 252 : 276;
         row.items.forEach(({ photo, index }) => {
             const card = state.cardEls[index];
             const cardW = row.rowHeight * photo.ratio;
             card.style.flex = `${photo.ratio.toFixed(4)} 1 0%`;
-            card.classList.toggle('is-narrow-bar', cardW < 196);
-            card.classList.toggle('is-compact-bar', cardW >= 196 && cardW < 252);
+            card.classList.toggle('is-narrow-bar', cardW < narrowLimit);
+            card.classList.toggle('is-compact-bar', cardW >= narrowLimit && cardW < compactLimit);
             rowEl.appendChild(card);
         });
 

@@ -899,6 +899,38 @@ body.lb-open {
         justify-content: space-between;
     }
 
+    .photo-dl-group {
+        gap: 0.25rem;
+    }
+
+    .dl-btn {
+        font-size: 0.6875rem;
+        padding: 0.3125rem 0.375rem;
+        letter-spacing: 0;
+    }
+
+    .dl-btn-original {
+        flex: 1 1 0;
+    }
+
+    .dl-btn-web {
+        flex: 1.38 1 0;
+    }
+
+    .photo-card.is-compact-bar .dl-btn {
+        font-size: 0.625rem;
+        padding: 0.3125rem 0.1875rem;
+        letter-spacing: -0.025em;
+    }
+
+    .photo-card.is-narrow-bar .dl-btn {
+        flex: 0 0 auto;
+        width: 100%;
+        font-size: 0.6875rem;
+        padding: 0.3125rem 0.5rem;
+        letter-spacing: 0.01em;
+    }
+
     .lb-topbar {
         padding: calc(1.25rem + var(--safe-top)) calc(1.75rem + var(--safe-right)) 0.75rem calc(1.75rem + var(--safe-left));
     }
