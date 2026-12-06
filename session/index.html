@@ -107,19 +107,20 @@
         <main id="state-gallery" class="session-main hidden">
             <header class="session-header">
                 <div class="session-heading">
-                    <p class="session-kicker">материалы съёмки</p>
                     <h1 id="session-title" class="session-title"></h1>
                     <p id="session-meta" class="session-meta"></p>
                 </div>
                 <div class="session-actions">
-                    <a id="zip-download-btn" class="btn btn-primary hidden" href="#" target="_blank" rel="noopener noreferrer">
-                        <span class="btn-label">скачать оригиналы (zip)</span>
-                        <span id="zip-size" class="btn-meta"></span>
-                    </a>
-                    <a id="zip-web-download-btn" class="btn btn-secondary hidden" href="#" target="_blank" rel="noopener noreferrer">
-                        <span class="btn-label">скачать для соцсетей (zip)</span>
-                        <span id="zip-web-size" class="btn-meta"></span>
-                    </a>
+                    <div id="zip-actions-group" class="session-zip-group hidden">
+                        <a id="zip-download-btn" class="btn btn-primary hidden" href="#" target="_blank" rel="noopener noreferrer">
+                            <span class="btn-label">оригиналы .zip</span>
+                            <span id="zip-size" class="btn-meta"></span>
+                        </a>
+                        <a id="zip-web-download-btn" class="btn btn-secondary hidden" href="#" target="_blank" rel="noopener noreferrer">
+                            <span class="btn-label">для соцсетей .zip</span>
+                            <span id="zip-web-size" class="btn-meta"></span>
+                        </a>
+                    </div>
                     <a id="drive-open-btn" class="btn btn-secondary hidden" href="#" target="_blank" rel="noopener noreferrer">
                         открыть в google диске →
                     </a>

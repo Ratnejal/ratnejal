@@ -11,6 +11,7 @@ const state = {
     folderName: '',
     photos: [],
     cardEls: [],
+    isWebOnly: false,
     zipOriginal: null,
     zipWeb: null,
     activeDownloads: new Set(),
@@ -263,6 +264,7 @@ function matchWebFiles(originals, webFiles) {
             size: Number(orig.size) || 0,
             dims,
             ratio,
+            isWebOnly: false,
             gridThumbUrl: buildThumbUrl(orig, GRID_THUMB_WIDTH, matchedWeb),
             lightboxUrl: buildThumbUrl(orig, LIGHTBOX_THUMB_WIDTH, matchedWeb),
             webFile: matchedWeb
@@ -276,6 +278,29 @@ function matchWebFiles(originals, webFiles) {
     });
 }
 
+function buildWebOnlyPhotos(webFiles) {
+    return webFiles.map((wf) => {
+        const dims = getPhotoDimensions(wf, null);
+        const ratio = Math.max(0.5, Math.min(2.5, dims.w / dims.h));
+        return {
+            id: wf.id,
+            name: wf.name,
+            baseName: stripExtension(wf.name) || wf.name,
+            size: Number(wf.size) || 0,
+            dims,
+            ratio,
+            isWebOnly: true,
+            gridThumbUrl: buildThumbUrl(wf, GRID_THUMB_WIDTH, null),
+            lightboxUrl: buildThumbUrl(wf, LIGHTBOX_THUMB_WIDTH, null),
+            webFile: {
+                id: wf.id,
+                name: wf.name,
+                size: Number(wf.size) || 0
+            }
+        };
+    });
+}
+
 function setVisibleState(mode) {
     dom.stateLoading.classList.toggle('hidden', mode !== 'loading');
     dom.stateError.classList.toggle('hidden', mode !== 'error');
@@ -284,6 +309,7 @@ function setVisibleState(mode) {
 }
 
 function showError({ code, title, desc, actions }) {
+    if (dom.navCount) dom.navCount.textContent = '';
     dom.errorCode.textContent = code;
     dom.errorTitle.textContent = title;
     dom.errorDesc.textContent = desc;
@@ -543,9 +569,10 @@ function captureViewportSnapshot() {
         buttons.forEach((btn) => {
             const br = btn.getBoundingClientRect();
             if (br.bottom < -20 || br.top > vh + 20 || br.width <= 0 || br.height <= 0) return;
-            ctx.fillStyle = '#FFFFFF';
+            const isOriginal = btn.classList.contains('dl-btn-original');
+            ctx.fillStyle = isOriginal ? '#111111' : '#FFFFFF';
             ctx.fillRect(br.left, br.top, br.width, br.height);
-            ctx.strokeStyle = 'rgba(17, 17, 17, 0.22)';
+            ctx.strokeStyle = isOriginal ? '#111111' : 'rgba(17, 17, 17, 0.22)';
             ctx.lineWidth = 1;
             ctx.strokeRect(br.left + 0.5, br.top + 0.5, br.width - 1, br.height - 1);
         });
@@ -1192,16 +1219,18 @@ function createPhotoCardElement(photo, index) {
     const dlGroup = document.createElement('div');
     dlGroup.className = 'photo-dl-group';
 
-    const origBtn = document.createElement('button');
-    origBtn.type = 'button';
-    origBtn.className = 'dl-btn dl-btn-original';
-    origBtn.dataset.dlKind = 'original';
-    origBtn.dataset.fileId = photo.id;
-    origBtn.dataset.fileName = photo.name;
-    origBtn.dataset.idleLabel = '↓ оригинал';
-    origBtn.textContent = '↓ оригинал';
-    origBtn.setAttribute('aria-label', `Скачать оригинал ${photo.name}`);
-    dlGroup.appendChild(origBtn);
+    if (!photo.isWebOnly) {
+        const origBtn = document.createElement('button');
+        origBtn.type = 'button';
+        origBtn.className = 'dl-btn dl-btn-original';
+        origBtn.dataset.dlKind = 'original';
+        origBtn.dataset.fileId = photo.id;
+        origBtn.dataset.fileName = photo.name;
+        origBtn.dataset.idleLabel = '↓ оригинал';
+        origBtn.textContent = '↓ оригинал';
+        origBtn.setAttribute('aria-label', `Скачать оригинал ${photo.name}`);
+        dlGroup.appendChild(origBtn);
+    }
 
     if (photo.webFile) {
         const webBtn = document.createElement('button');
@@ -1269,13 +1298,15 @@ function renderGallery() {
     const count = state.photos.length;
     const hasWeb = state.photos.some((p) => Boolean(p.webFile));
     const metaParts = [`${count} фото`];
-    if (hasWeb) {
+    if (state.isWebOnly) {
+        metaParts.push('только сжатые версии для соцсетей');
+    } else if (hasWeb) {
         metaParts.push('оригиналы и версии для соцсетей');
     } else {
         metaParts.push('оригиналы в полном качестве');
     }
     dom.sessionMeta.textContent = metaParts.join(' · ');
-    dom.navCount.textContent = `${count} фото`;
+    dom.navCount.textContent = 'материалы съёмки';
 
     if (state.zipOriginal) {
         dom.zipBtn.href = buildDriveDownloadUrl(state.zipOriginal.id);
@@ -1293,6 +1324,10 @@ function renderGallery() {
         dom.zipWebBtn.classList.remove('hidden');
     } else {
         dom.zipWebBtn.classList.add('hidden');
+    }
+
+    if (dom.zipGroup) {
+        dom.zipGroup.classList.toggle('hidden', !state.zipOriginal && !state.zipWeb);
     }
 
     dom.driveBtn.href = buildDriveFolderUrl(state.folderId);
@@ -1410,10 +1445,17 @@ function updateLightboxSlide(shouldScrollPage = false) {
     dom.lbFilesize.textContent = formatFileSize(photo.size);
     dom.lbCounter.textContent = `${state.lbIndex + 1} / ${state.photos.length}`;
 
-    dom.lbDlOriginal.dataset.fileId = photo.id;
-    dom.lbDlOriginal.dataset.fileName = photo.name;
-    dom.lbDlOriginal.dataset.idleLabel = '↓ оригинал';
-    updateButtonBusyState(dom.lbDlOriginal, state.activeDownloads.has(photo.id), '↓ оригинал');
+    if (!photo.isWebOnly) {
+        dom.lbDlOriginal.classList.remove('hidden');
+        dom.lbDlOriginal.dataset.fileId = photo.id;
+        dom.lbDlOriginal.dataset.fileName = photo.name;
+        dom.lbDlOriginal.dataset.idleLabel = '↓ оригинал';
+        updateButtonBusyState(dom.lbDlOriginal, state.activeDownloads.has(photo.id), '↓ оригинал');
+    } else {
+        dom.lbDlOriginal.classList.add('hidden');
+        delete dom.lbDlOriginal.dataset.fileId;
+        delete dom.lbDlOriginal.dataset.fileName;
+    }
 
     if (photo.webFile) {
         dom.lbDlWeb.classList.remove('hidden');
@@ -1971,10 +2013,15 @@ async function loadSession() {
             }
         }
 
+        webImages.sort((a, b) => nameCollator.compare(a.name || '', b.name || ''));
+
         zipFiles.sort((a, b) => (Number(b.size) || 0) - (Number(a.size) || 0));
         state.zipOriginal = zipFiles.length >= 1 ? zipFiles[0] : null;
         state.zipWeb = zipFiles.length >= 2 ? zipFiles[zipFiles.length - 1] : null;
-        state.photos = matchWebFiles(originals, webImages);
+        state.isWebOnly = originals.length === 0 && webImages.length > 0;
+        state.photos = state.isWebOnly
+            ? buildWebOnlyPhotos(webImages)
+            : matchWebFiles(originals, webImages);
 
         if (!state.photos.length) {
             document.title = `${state.folderName} — ratnejal`;
@@ -1982,7 +2029,7 @@ async function loadSession() {
             if (state.zipOriginal) {
                 const sizeText = formatFileSize(state.zipOriginal.size);
                 emptyActions.push({
-                    label: sizeText ? `скачать оригиналы (zip) · ${sizeText}` : 'скачать оригиналы (zip)',
+                    label: sizeText ? `оригиналы .zip · ${sizeText}` : 'оригиналы .zip',
                     href: buildDriveDownloadUrl(state.zipOriginal.id),
                     external: true,
                     primary: true
@@ -1991,7 +2038,7 @@ async function loadSession() {
             if (state.zipWeb) {
                 const webSizeText = formatFileSize(state.zipWeb.size);
                 emptyActions.push({
-                    label: webSizeText ? `скачать для соцсетей (zip) · ${webSizeText}` : 'скачать для соцсетей (zip)',
+                    label: webSizeText ? `для соцсетей .zip · ${webSizeText}` : 'для соцсетей .zip',
                     href: buildDriveDownloadUrl(state.zipWeb.id),
                     external: true,
                     primary: false
@@ -2070,6 +2117,7 @@ document.addEventListener('DOMContentLoaded', () => {
     dom.errorActions = document.getElementById('error-actions');
     dom.sessionTitle = document.getElementById('session-title');
     dom.sessionMeta = document.getElementById('session-meta');
+    dom.zipGroup = document.getElementById('zip-actions-group');
     dom.zipBtn = document.getElementById('zip-download-btn');
     dom.zipSize = document.getElementById('zip-size');
     dom.zipWebBtn = document.getElementById('zip-web-download-btn');
