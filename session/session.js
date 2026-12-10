@@ -337,6 +337,7 @@ function showError({ code, title, desc, actions }) {
     });
 
     setVisibleState('error');
+    if (window.__ratnejalThemes) window.__ratnejalThemes.refresh();
 }
 
 function updateButtonBusyState(btn, isBusy, idleLabel) {
@@ -463,7 +464,7 @@ function captureViewportSnapshot() {
     if (!ctx) return;
     ctx.save();
     ctx.scale(SNAPSHOT_SCALE, SNAPSHOT_SCALE);
-    ctx.fillStyle = '#FFFFFF';
+    ctx.fillStyle = window.getComputedStyle(document.body).backgroundColor || '#FFFFFF';
     ctx.fillRect(0, 0, vw, vh);
     if ('letterSpacing' in ctx) {
         ctx.letterSpacing = '0.02em';
@@ -486,7 +487,7 @@ function captureViewportSnapshot() {
                 const bcs = window.getComputedStyle(brand);
                 ctx.textAlign = 'left';
                 ctx.textBaseline = 'top';
-                ctx.fillStyle = '#111111';
+                ctx.fillStyle = bcs.color || '#111111';
                 ctx.font = `${bcs.fontWeight} ${bcs.fontSize} ${bcs.fontFamily}`;
                 ctx.fillText(brand.innerText.trim(), br.left, br.top);
             }
@@ -495,7 +496,7 @@ function captureViewportSnapshot() {
                 const ccs = window.getComputedStyle(dom.navCount);
                 ctx.textAlign = 'left';
                 ctx.textBaseline = 'top';
-                ctx.fillStyle = '#737373';
+                ctx.fillStyle = ccs.color || '#737373';
                 ctx.font = `${ccs.fontWeight} ${ccs.fontSize} ${ccs.fontFamily}`;
                 ctx.fillText(dom.navCount.innerText.trim(), cr.left, cr.top);
             }
@@ -552,7 +553,8 @@ function captureViewportSnapshot() {
             const r = frame.getBoundingClientRect();
             if (r.bottom < -40 || r.top > vh + 40 || r.width <= 0 || r.height <= 0) return;
 
-            ctx.fillStyle = '#F4F4F2';
+            const fcs = window.getComputedStyle(frame);
+            ctx.fillStyle = fcs.backgroundColor || '#F4F4F2';
             ctx.fillRect(r.left, r.top, r.width, r.height);
 
             const img = frame.querySelector('img');
@@ -560,7 +562,7 @@ function captureViewportSnapshot() {
                 drawImageObjectFitCover(ctx, img, r.left, r.top, r.width, r.height);
             }
 
-            ctx.strokeStyle = 'rgba(17, 17, 17, 0.16)';
+            ctx.strokeStyle = fcs.borderTopColor || 'rgba(17, 17, 17, 0.16)';
             ctx.lineWidth = 1;
             ctx.strokeRect(r.left + 0.5, r.top + 0.5, r.width - 1, r.height - 1);
         });
@@ -569,10 +571,10 @@ function captureViewportSnapshot() {
         buttons.forEach((btn) => {
             const br = btn.getBoundingClientRect();
             if (br.bottom < -20 || br.top > vh + 20 || br.width <= 0 || br.height <= 0) return;
-            const isOriginal = btn.classList.contains('dl-btn-original');
-            ctx.fillStyle = isOriginal ? '#111111' : '#FFFFFF';
+            const bcs = window.getComputedStyle(btn);
+            ctx.fillStyle = bcs.backgroundColor || '#FFFFFF';
             ctx.fillRect(br.left, br.top, br.width, br.height);
-            ctx.strokeStyle = isOriginal ? '#111111' : 'rgba(17, 17, 17, 0.22)';
+            ctx.strokeStyle = bcs.borderTopColor || 'rgba(17, 17, 17, 0.22)';
             ctx.lineWidth = 1;
             ctx.strokeRect(br.left + 0.5, br.top + 0.5, br.width - 1, br.height - 1);
         });
@@ -584,7 +586,7 @@ function captureViewportSnapshot() {
             const tr = dom.sessionTitle.getBoundingClientRect();
             if (tr.bottom > 0 && tr.top < vh) {
                 const tcs = window.getComputedStyle(dom.sessionTitle);
-                ctx.fillStyle = '#111111';
+                ctx.fillStyle = tcs.color || '#111111';
                 ctx.font = `${tcs.fontWeight} ${tcs.fontSize} ${tcs.fontFamily}`;
                 const lh = parseFloat(tcs.lineHeight) || (parseFloat(tcs.fontSize) * 1.25);
                 drawWrappedCanvasText(ctx, dom.sessionTitle.innerText, tr.left, tr.top, tr.width + 12, lh);
@@ -595,7 +597,7 @@ function captureViewportSnapshot() {
             const mr = dom.sessionMeta.getBoundingClientRect();
             if (mr.bottom > 0 && mr.top < vh) {
                 const mcs = window.getComputedStyle(dom.sessionMeta);
-                ctx.fillStyle = '#525252';
+                ctx.fillStyle = mcs.color || '#525252';
                 ctx.font = `${mcs.fontWeight} ${mcs.fontSize} ${mcs.fontFamily}`;
                 ctx.fillText(dom.sessionMeta.innerText.trim(), mr.left, mr.top);
             }
@@ -605,10 +607,10 @@ function captureViewportSnapshot() {
             if (!actionBtn || actionBtn.classList.contains('hidden')) return;
             const ar = actionBtn.getBoundingClientRect();
             if (ar.bottom < 0 || ar.top > vh || ar.width <= 0 || ar.height <= 0) return;
-            const isPrimary = actionBtn.classList.contains('btn-primary');
-            ctx.fillStyle = isPrimary ? '#111111' : '#FFFFFF';
+            const acs = window.getComputedStyle(actionBtn);
+            ctx.fillStyle = acs.backgroundColor || '#FFFFFF';
             ctx.fillRect(ar.left, ar.top, ar.width, ar.height);
-            ctx.strokeStyle = isPrimary ? '#111111' : 'rgba(17, 17, 17, 0.3)';
+            ctx.strokeStyle = acs.borderTopColor || 'rgba(17, 17, 17, 0.3)';
             ctx.lineWidth = 1;
             ctx.strokeRect(ar.left + 0.5, ar.top + 0.5, ar.width - 1, ar.height - 1);
         });
@@ -738,7 +740,8 @@ function resetShutterOverlay() {
 }
 
 function navigateHomeWithShutter(targetHref) {
-    const dest = targetHref || '/';
+    const rawDest = targetHref || '/';
+    const dest = window.__ratnejalThemes ? window.__ratnejalThemes.appendThemeToHref(rawDest) : rawDest;
     if (state.isShutterAnimating) return;
     state.isShutterAnimating = true;
     triggerHaptic(12);
@@ -850,6 +853,11 @@ function applyCardTilt(frame, clientX, clientY) {
     const rotateY = ((x - centerX) / Math.max(centerX, 1)) * maxTilt;
 
     frame.classList.add('tilt-active');
+    frame._tiltX = rotateX;
+    frame._tiltY = rotateY;
+    if (window.__ratnejalThemes && window.__ratnejalThemes.onTiltChange) {
+        window.__ratnejalThemes.onTiltChange(frame, true);
+    }
     const card = frame.closest('.photo-card');
     const row = frame.closest('.photo-row');
     if (card) card.classList.add('has-tilt');
@@ -872,7 +880,7 @@ function applyCardTilt(frame, clientX, clientY) {
     if (borderEl) {
         const edgeRadius = Math.max(115, Math.round(Math.hypot(rect.width, rect.height) * 0.44));
         borderEl.style.opacity = '1';
-        borderEl.style.background = `radial-gradient(circle ${edgeRadius}px at ${percentX.toFixed(1)}% ${percentY.toFixed(1)}%, rgba(17,17,17,0.95) 0%, rgba(17,17,17,0.58) 42%, rgba(17,17,17,0.12) 72%, rgba(17,17,17,0) 100%)`;
+        borderEl.style.background = `radial-gradient(circle ${edgeRadius}px at ${percentX.toFixed(1)}% ${percentY.toFixed(1)}%, rgba(var(--tilt-edge-rgb, 17, 17, 17), 0.95) 0%, rgba(var(--tilt-edge-rgb, 17, 17, 17), 0.58) 42%, rgba(var(--tilt-edge-rgb, 17, 17, 17), 0.12) 72%, rgba(var(--tilt-edge-rgb, 17, 17, 17), 0) 100%)`;
     }
 }
 
@@ -881,6 +889,11 @@ function resetCardTilt(frame) {
     const glare = frame.querySelector('.steam-glare');
     const borderEl = frame.querySelector('.steam-border');
     frame.classList.remove('tilt-active');
+    frame._tiltX = 0;
+    frame._tiltY = 0;
+    if (window.__ratnejalThemes && window.__ratnejalThemes.onTiltChange) {
+        window.__ratnejalThemes.onTiltChange(frame, false);
+    }
     frame.style.transform = '';
     frame.style.boxShadow = '';
     const card = frame.closest('.photo-card');
@@ -1288,6 +1301,7 @@ function layoutPhotoRows(force = false) {
 
     dom.photoGrid.innerHTML = '';
     dom.photoGrid.appendChild(fragment);
+    if (window.__ratnejalThemes) window.__ratnejalThemes.refresh();
 }
 
 function renderGallery() {
@@ -1328,6 +1342,11 @@ function renderGallery() {
 
     if (dom.zipGroup) {
         dom.zipGroup.classList.toggle('hidden', !state.zipOriginal && !state.zipWeb);
+    }
+
+    const actionsWrap = dom.driveBtn ? dom.driveBtn.closest('.session-actions') : null;
+    if (actionsWrap) {
+        actionsWrap.classList.toggle('has-two-zips', Boolean(state.zipOriginal && state.zipWeb));
     }
 
     dom.driveBtn.href = buildDriveFolderUrl(state.folderId);
@@ -1927,7 +1946,7 @@ function bindGridInteractions() {
         if (!link) return;
         if (link.target && link.target !== '_self') return;
         const rawHref = link.getAttribute('href');
-        if (rawHref !== '/' && rawHref !== '../' && rawHref !== '/index.html') return;
+        if (rawHref !== '/' && rawHref !== '../' && rawHref !== '/index.html' && !/^\/\?theme=/.test(rawHref)) return;
         e.preventDefault();
         navigateHomeWithShutter('/');
     });

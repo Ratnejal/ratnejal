@@ -774,6 +774,19 @@
             if (isGecko) document.documentElement.classList.add('is-gecko');
             if (isWebKit) document.documentElement.classList.add('is-webkit');
 
+            const t = (new URLSearchParams(window.location.search).get('theme') || '').trim().toLowerCase();
+            if (/^(hello_kitty|kuromi|halloween|fluttershy|new_year|angel)$/.test(t)) {
+                document.documentElement.setAttribute('data-theme', t);
+                const l = document.createElement('link');
+                l.rel = 'stylesheet';
+                l.href = 'assets/themes/themes.css?v=9';
+                document.head.appendChild(l);
+                const s = document.createElement('script');
+                s.src = 'assets/themes/themes.js?v=9';
+                s.defer = true;
+                document.head.appendChild(s);
+            }
+
             try {
                 const rawTs = sessionStorage.getItem('ratnejal-shutter-entry');
                 if (rawTs) {
@@ -1053,7 +1066,7 @@
             const ctx = sourceSnapshotCanvas.getContext('2d', { alpha: false });
             ctx.save();
             ctx.scale(SNAPSHOT_SCALE, SNAPSHOT_SCALE);
-            ctx.fillStyle = '#FFFFFF';
+            ctx.fillStyle = window.getComputedStyle(document.body).backgroundColor || '#FFFFFF';
             ctx.fillRect(0, 0, vw, vh);
             if ('letterSpacing' in ctx) {
                 ctx.letterSpacing = '0.02em';
@@ -1080,7 +1093,8 @@
                     const cr = card.getBoundingClientRect();
                     if (cr.width <= 0 || cr.height <= 0) return;
 
-                    ctx.fillStyle = '#F4F4F2';
+                    const cardCs = window.getComputedStyle(card);
+                    ctx.fillStyle = cardCs.backgroundColor || '#F4F4F2';
                     ctx.fillRect(cr.left, cr.top, cr.width, cr.height);
 
                     const blurredCells = card.querySelectorAll('[data-grid-role="blurred"] > div');
@@ -1098,7 +1112,7 @@
                     });
                     ctx.restore();
 
-                    ctx.strokeStyle = 'rgba(17, 17, 17, 0.16)';
+                    ctx.strokeStyle = cardCs.borderTopColor || 'rgba(17, 17, 17, 0.16)';
                     ctx.lineWidth = 1;
                     ctx.strokeRect(cr.left + 0.5, cr.top + 0.5, cr.width - 1, cr.height - 1);
 
@@ -1106,9 +1120,9 @@
                     if (labelSpan) {
                         const sr = labelSpan.getBoundingClientRect();
                         const cs = window.getComputedStyle(labelSpan);
-                        ctx.fillStyle = 'rgba(255, 255, 255, 0.78)';
+                        ctx.fillStyle = cs.backgroundColor || 'rgba(255, 255, 255, 0.78)';
                         ctx.fillRect(sr.left, sr.top, sr.width, sr.height);
-                        ctx.fillStyle = '#111111';
+                        ctx.fillStyle = cs.color || '#111111';
                         ctx.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
                         ctx.textBaseline = 'middle';
                         ctx.textAlign = 'center';
@@ -1118,12 +1132,12 @@
 
                 ctx.textAlign = 'left';
                 ctx.textBaseline = 'top';
-                ctx.fillStyle = '#111111';
 
                 const h1 = activePage.querySelector('[data-editable-text="heroTitle"]');
                 if (h1) {
                     const hr = h1.getBoundingClientRect();
                     const hcs = window.getComputedStyle(h1);
+                    ctx.fillStyle = hcs.color || '#111111';
                     ctx.font = `${hcs.fontWeight} ${hcs.fontSize} ${hcs.fontFamily}`;
                     const lh = parseFloat(hcs.lineHeight) || (parseFloat(hcs.fontSize) * 1.25);
                     drawWrappedCanvasText(ctx, h1.innerText, hr.left, hr.top, hr.width + 12, lh);
@@ -1133,6 +1147,7 @@
                 if (sub) {
                     const sr = sub.getBoundingClientRect();
                     const scs = window.getComputedStyle(sub);
+                    ctx.fillStyle = scs.color || '#111111';
                     ctx.font = `${scs.fontWeight} ${scs.fontSize} ${scs.fontFamily}`;
                     ctx.fillText(sub.innerText.trim(), sr.left, sr.top);
                 }
@@ -1143,7 +1158,8 @@
                     const r = card.getBoundingClientRect();
                     if (r.bottom < -40 || r.top > vh + 40 || r.width <= 0 || r.height <= 0) return;
 
-                    ctx.fillStyle = '#F4F4F2';
+                    const ccs = window.getComputedStyle(card);
+                    ctx.fillStyle = ccs.backgroundColor || '#F4F4F2';
                     ctx.fillRect(r.left, r.top, r.width, r.height);
 
                     const img = card.querySelector('img');
@@ -1151,7 +1167,7 @@
                         drawImageObjectFitCover(ctx, img, r.left, r.top, r.width, r.height);
                     }
 
-                    ctx.strokeStyle = 'rgba(17, 17, 17, 0.16)';
+                    ctx.strokeStyle = ccs.borderTopColor || 'rgba(17, 17, 17, 0.16)';
                     ctx.lineWidth = 1;
                     ctx.strokeRect(r.left + 0.5, r.top + 0.5, r.width - 1, r.height - 1);
                 });
@@ -1164,7 +1180,7 @@
                     const tr = titleEl.getBoundingClientRect();
                     if (tr.bottom > 0 && tr.top < vh) {
                         const tcs = window.getComputedStyle(titleEl);
-                        ctx.fillStyle = '#111111';
+                        ctx.fillStyle = tcs.color || '#111111';
                         ctx.font = `${tcs.fontWeight} ${tcs.fontSize} ${tcs.fontFamily}`;
                         ctx.fillText(titleEl.innerText.trim(), tr.left, tr.top);
                     }
@@ -1175,7 +1191,7 @@
                     const pr = introEl.getBoundingClientRect();
                     if (pr.bottom > 0 && pr.top < vh) {
                         const pcs = window.getComputedStyle(introEl);
-                        ctx.fillStyle = '#525252';
+                        ctx.fillStyle = pcs.color || '#525252';
                         ctx.font = `${pcs.fontWeight} ${pcs.fontSize} ${pcs.fontFamily}`;
                         const lh = parseFloat(pcs.lineHeight) || (parseFloat(pcs.fontSize) * 1.5);
                         drawWrappedCanvasText(ctx, introEl.innerText, pr.left, pr.top, pr.width + 12, lh);
@@ -1186,11 +1202,11 @@
                 if (backBtn) {
                     const br = backBtn.getBoundingClientRect();
                     const bcs = window.getComputedStyle(backBtn);
-                    ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
+                    ctx.fillStyle = bcs.backgroundColor || 'rgba(255, 255, 255, 0.9)';
                     ctx.fillRect(br.left, br.top, br.width, br.height);
-                    ctx.strokeStyle = 'rgba(0, 0, 0, 0.2)';
+                    ctx.strokeStyle = bcs.borderTopColor || 'rgba(0, 0, 0, 0.2)';
                     ctx.strokeRect(br.left + 0.5, br.top + 0.5, br.width - 1, br.height - 1);
-                    ctx.fillStyle = '#111111';
+                    ctx.fillStyle = bcs.color || '#111111';
                     ctx.font = `${bcs.fontWeight} ${bcs.fontSize} ${bcs.fontFamily}`;
                     ctx.textBaseline = 'middle';
                     ctx.textAlign = 'center';
@@ -1204,7 +1220,8 @@
                 const cx = tr.left + tr.width * 0.5;
                 const cy = tr.top + tr.height * 0.5;
                 const iconR = Math.min(tr.width, tr.height) * 0.5;
-                ctx.fillStyle = '#111111';
+                const circlePath = tgBtn.querySelector('svg path:last-child');
+                ctx.fillStyle = (circlePath && window.getComputedStyle(circlePath).fill) || '#111111';
                 ctx.beginPath();
                 ctx.arc(cx, cy, iconR, 0, Math.PI * 2);
                 ctx.fill();
@@ -2168,6 +2185,11 @@
             const rotateY = ((x - centerX) / Math.max(centerX, 1)) * maxTilt;
 
             card.classList.add('tilt-active');
+            card._tiltX = rotateX;
+            card._tiltY = rotateY;
+            if (window.__ratnejalThemes && window.__ratnejalThemes.onTiltChange) {
+                window.__ratnejalThemes.onTiltChange(card, true);
+            }
             card.style.transform = `perspective(1000px) rotateX(${rotateX.toFixed(2)}deg) rotateY(${rotateY.toFixed(2)}deg) scale3d(1.025, 1.025, 1.025) translateY(-3px)`;
             if (!IS_WEBKIT && !IS_GECKO) {
                 card.style.boxShadow = `${-rotateY * 1.1}px ${rotateX * 1.1 + 14}px 28px rgba(0,0,0,0.14)`;
@@ -2190,7 +2212,7 @@
             if (borderEl) {
                 const edgeRadius = Math.max(115, Math.round(Math.hypot(rect.width, rect.height) * 0.44));
                 borderEl.style.opacity = '1';
-                borderEl.style.background = `radial-gradient(circle ${edgeRadius}px at ${percentX.toFixed(1)}% ${percentY.toFixed(1)}%, rgba(17,17,17,0.95) 0%, rgba(17,17,17,0.58) 42%, rgba(17,17,17,0.12) 72%, rgba(17,17,17,0) 100%)`;
+                borderEl.style.background = `radial-gradient(circle ${edgeRadius}px at ${percentX.toFixed(1)}% ${percentY.toFixed(1)}%, rgba(var(--tilt-edge-rgb, 17, 17, 17), 0.95) 0%, rgba(var(--tilt-edge-rgb, 17, 17, 17), 0.58) 42%, rgba(var(--tilt-edge-rgb, 17, 17, 17), 0.12) 72%, rgba(var(--tilt-edge-rgb, 17, 17, 17), 0) 100%)`;
             }
         }
 
@@ -2199,6 +2221,11 @@
             const glare = card.querySelector('.steam-glare');
             const borderEl = card.querySelector('.steam-border');
             card.classList.remove('touch-lens-active', 'tilt-active');
+            card._tiltX = 0;
+            card._tiltY = 0;
+            if (window.__ratnejalThemes && window.__ratnejalThemes.onTiltChange) {
+                window.__ratnejalThemes.onTiltChange(card, false);
+            }
             card.style.transform = '';
             card.style.boxShadow = '';
             if (glare) {
@@ -2465,7 +2492,8 @@
                 patchCtx.save();
                 patchCtx.setTransform(1, 0, 0, 1, 0, 0);
                 patchCtx.imageSmoothingEnabled = true;
-                patchCtx.fillStyle = '#FFFFFF';
+                const hasActiveTheme = document.documentElement.hasAttribute('data-theme');
+                patchCtx.fillStyle = hasActiveTheme ? (window.getComputedStyle(document.body).backgroundColor || '#FFFFFF') : '#FFFFFF';
                 patchCtx.fillRect(0, 0, patchSize, patchSize);
                 patchCtx.scale(patchScale, patchScale);
                 patchCtx.translate(-hl, -ht);
@@ -2592,6 +2620,9 @@
                     }
                 }
 
+                const tileBorderRgb = document.documentElement.hasAttribute('data-theme')
+                    ? (window.getComputedStyle(document.documentElement).getPropertyValue('--tilt-edge-rgb').trim() || '17,17,17')
+                    : '17,17,17';
                 const strokeTile = (rx, ry, tileSize, normDist) => {
                     if (tileSize <= 3) return;
                     const t = Math.max(0, 1 - normDist / 0.72);
@@ -2601,7 +2632,7 @@
                     if (alpha < 0.025) return;
                     const lw = dpr >= 2 ? 0.5 : (tileSize >= 12 ? 0.6 : 0.5);
                     const half = lw * 0.5;
-                    haloCtx.strokeStyle = `rgba(17,17,17,${alpha.toFixed(3)})`;
+                    haloCtx.strokeStyle = `rgba(${tileBorderRgb},${alpha.toFixed(3)})`;
                     haloCtx.lineWidth = lw;
                     haloCtx.strokeRect(rx + half, ry + half, tileSize - lw, tileSize - lw);
                 };
@@ -3773,6 +3804,7 @@
                 if (window.remeasureTiltRects) window.remeasureTiltRects();
                 initDesktopScrollStandardUpgrade();
                 if (markTgHaloDirty) markTgHaloDirty();
+                if (window.__ratnejalThemes) window.__ratnejalThemes.refresh();
                 if (targetPage === 'home' && resumeMobileAmbientPeek) {
                     resumeMobileAmbientPeek(1100);
                 }

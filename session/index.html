@@ -31,7 +31,7 @@
     <link rel="preconnect" href="https://www.googleapis.com" crossorigin>
     <link rel="preconnect" href="https://lh3.googleusercontent.com" crossorigin>
     <link rel="stylesheet" href="/assets/fonts/dotgothic16.css">
-    <link rel="stylesheet" href="session.css">
+    <link rel="stylesheet" href="session.css?v=2">
 
     <script>
         (function() {
@@ -41,6 +41,19 @@
             const isWebKit = isIOS || (/AppleWebKit/i.test(ua) && !/Chrome|CriOS|Chromium|Edg|OPR|Firefox/i.test(ua));
             if (isGecko) document.documentElement.classList.add('is-gecko');
             if (isWebKit) document.documentElement.classList.add('is-webkit');
+
+            const t = (new URLSearchParams(window.location.search).get('theme') || '').trim().toLowerCase();
+            if (/^(hello_kitty|kuromi|halloween|fluttershy|new_year|angel)$/.test(t)) {
+                document.documentElement.setAttribute('data-theme', t);
+                const l = document.createElement('link');
+                l.rel = 'stylesheet';
+                l.href = '/assets/themes/themes.css?v=9';
+                document.head.appendChild(l);
+                const s = document.createElement('script');
+                s.src = '/assets/themes/themes.js?v=9';
+                s.defer = true;
+                document.head.appendChild(s);
+            }
         })();
     </script>
 </head>
@@ -166,6 +179,6 @@
         </div>
     </div>
 
-    <script src="session.js" defer></script>
+    <script src="session.js?v=2" defer></script>
 </body>
 </html>
